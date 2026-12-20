@@ -12,7 +12,7 @@ BriefReady is a zero-integration, stateless web application that turns a single 
 
 - **Working Web App:** *(Add deployed Vercel URL here)*
 - **Backend API:** *(Add deployed Render URL here — `/api/health`)*
-- **Source Repository:** *(Add public GitHub repository URL here)*
+- **Source Repository:** https://github.com/Bharathkrishnamurthy/briefready
 - **No sign-in required:** Judges can open the app and click any one-click sample request (or paste their own) immediately.
 
 ---
