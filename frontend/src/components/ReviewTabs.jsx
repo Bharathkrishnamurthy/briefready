@@ -49,8 +49,25 @@ export default function ReviewTabs({
   onAddChecklistFromReq,
   onOpenQuestions,
   onQuickCopyEmail,
+  onResolveRequirement,
+  onUndoResolveRequirement,
 }) {
   const [filter, setFilter] = useState('all');
+  const [resolvingId, setResolvingId] = useState(null);
+  const [resolveDraft, setResolveDraft] = useState('');
+
+  const handleOpenResolve = (item) => {
+    setResolvingId(item.id);
+    setResolveDraft(item.user_resolution || '');
+  };
+
+  const handleSubmitResolve = (item) => {
+    const trimmed = resolveDraft.trim();
+    if (!trimmed || !onResolveRequirement) return;
+    onResolveRequirement(item, trimmed);
+    setResolvingId(null);
+    setResolveDraft('');
+  };
 
   const filtered = useMemo(() => {
     if (filter === 'all') return requirements;
@@ -269,21 +286,97 @@ export default function ReviewTabs({
                     )}
                   </div>
 
-                  {item.status !== 'missing' && (
-                    <button
-                      type="button"
-                      onClick={() => onAddChecklistFromReq(item)}
-                      title="Add to deliverables checklist"
-                      className="no-print shrink-0 inline-flex items-center gap-1 rounded-md border border-line bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-zinc-400 hover:text-ink transition"
-                    >
-                      <Plus className="h-3 w-3" />
-                      Checklist
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5 shrink-0 no-print">
+                    {item.user_resolved && onUndoResolveRequirement && (
+                      <button
+                        type="button"
+                        onClick={() => onUndoResolveRequirement(item.id)}
+                        title="Undo manual resolution and restore original status"
+                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-zinc-400 hover:text-ink transition"
+                      >
+                        Undo
+                      </button>
+                    )}
+
+                    {item.status !== 'confirmed' && !item.user_resolved && onResolveRequirement && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenResolve(item)}
+                        title="Record client's confirmed answer live — updates Draft Brief and clear scope %"
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        Resolve
+                      </button>
+                    )}
+
+                    {item.status !== 'missing' && (
+                      <button
+                        type="button"
+                        onClick={() => onAddChecklistFromReq(item)}
+                        title="Add to deliverables checklist"
+                        className="inline-flex items-center gap-1 rounded-md border border-line bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-zinc-400 hover:text-ink transition"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Checklist
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <h3 className="text-sm font-semibold text-ink leading-snug">{item.title}</h3>
                 {item.detail && <p className="mt-1 text-xs leading-relaxed text-zinc-600">{item.detail}</p>}
+
+                {/* Inline Resolve form for live client call capture */}
+                {resolvingId === item.id && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSubmitResolve(item);
+                    }}
+                    className="mt-2.5 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5 no-print"
+                  >
+                    <label htmlFor={`resolve-${item.id}`} className="text-[10px] font-semibold text-emerald-900">
+                      Record client&rsquo;s confirmed answer (syncs to Draft Brief &amp; updates scope %):
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        id={`resolve-${item.id}`}
+                        type="text"
+                        autoFocus
+                        value={resolveDraft}
+                        onChange={(e) => setResolveDraft(e.target.value)}
+                        placeholder="e.g., 5 pages: Home, About, Pricing, Blog, Contact"
+                        className="flex-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs text-ink focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!resolveDraft.trim()}
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-40 transition"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setResolvingId(null)}
+                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 transition"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* User-resolved answer display */}
+                {item.user_resolved && item.user_resolution && (
+                  <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-2.5 py-2 text-xs text-emerald-950">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 mb-0.5">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Confirmed during review (synced to Draft Brief)
+                    </span>
+                    <p className="font-medium leading-snug">{item.user_resolution}</p>
+                  </div>
+                )}
 
                 {/* Quote chip */}
                 {item.source_quote && item.quote_span ? (

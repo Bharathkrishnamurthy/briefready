@@ -309,6 +309,93 @@ export default function App() {
     }
   };
 
+  // Live inline resolution handlers: flips a Missing/Unclear card to Confirmed,
+  // recomputes clear-scope stats live, and syncs the answer into Draft Brief.
+  const CATEGORY_TO_BRIEF_KEY = {
+    deliverables: 'deliverables',
+    features: 'features',
+    constraints: 'constraints',
+    dates: 'timeline',
+    responsibilities: 'responsibilities',
+    budget: 'budget',
+    acceptance: 'acceptance',
+  };
+
+  const recomputeStats = (reqs, baseStats) => ({
+    ...baseStats,
+    total_extracted: reqs.length,
+    confirmed_count: reqs.filter((r) => r.status === 'confirmed').length,
+    unclear_count: reqs.filter((r) => r.status === 'unclear').length,
+    missing_count: reqs.filter((r) => r.status === 'missing').length,
+  });
+
+  const handleResolveRequirement = (item, answerText) => {
+    if (!analysis) return;
+    const updatedReqs = analysis.requirements.map((r) =>
+      r.id === item.id
+        ? {
+            ...r,
+            prev_status_before_resolve: r.prev_status_before_resolve || r.status,
+            status: 'confirmed',
+            user_resolved: true,
+            user_resolution: answerText,
+          }
+        : r,
+    );
+    setAnalysis({
+      ...analysis,
+      requirements: updatedReqs,
+      verification_stats: recomputeStats(updatedReqs, analysis.verification_stats),
+    });
+
+    // Sync into matching Draft Brief field
+    const briefKey = CATEGORY_TO_BRIEF_KEY[item.category];
+    if (briefKey) {
+      setBriefFields((prev) =>
+        prev.map((f) => {
+          if (f.key !== briefKey) return f;
+          const isTbc = !f.value || f.value.trim().toLowerCase() === 'to be confirmed';
+          return {
+            ...f,
+            value: isTbc ? answerText : `${f.value}; ${answerText}`,
+            is_confirmed: false,
+            source_quote: f.source_quote || null,
+          };
+        }),
+      );
+    }
+
+    // Mark any linked question as resolved/excluded from outgoing email
+    setQuestions((prev) =>
+      prev.map((q) => (q.related_item_id === item.id ? { ...q, included: false } : q)),
+    );
+    showToast('Resolved & synced to Draft Brief!');
+  };
+
+  const handleUndoResolveRequirement = (reqId) => {
+    if (!analysis) return;
+    const updatedReqs = analysis.requirements.map((r) =>
+      r.id === reqId
+        ? {
+            ...r,
+            status: r.prev_status_before_resolve || 'missing',
+            user_resolved: false,
+            user_resolution: null,
+            prev_status_before_resolve: undefined,
+          }
+        : r,
+    );
+    setAnalysis({
+      ...analysis,
+      requirements: updatedReqs,
+      verification_stats: recomputeStats(updatedReqs, analysis.verification_stats),
+    });
+    setQuestions((prev) =>
+      prev.map((q) => (q.related_item_id === reqId ? { ...q, included: true } : q)),
+    );
+    showToast('Restored original status');
+  };
+
   // Brief edit handlers
   const handleUpdateField = (key, value) => {
     setBriefFields((prev) =>
@@ -750,6 +837,8 @@ export default function App() {
                           'Client email',
                         )
                       }
+                      onResolveRequirement={handleResolveRequirement}
+                      onUndoResolveRequirement={handleUndoResolveRequirement}
                     />
                   )}
 
