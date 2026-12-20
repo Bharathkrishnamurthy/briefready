@@ -167,7 +167,7 @@
     <h1>BriefReady</h1>
     <p class="subtitle">Quote-Grounded Project Brief Review — Separating confirmed client requirements from vague wording and missing decisions without inventing assumptions.</p>
     <div class="meta-grid">
-      <div><span class="meta-label">Team</span><span class="meta-val">BHARATH BUILDS</span></div>
+      <div><span class="meta-label">Team (Solo Developer)</span><span class="meta-val">BHARATH BUILDS</span></div>
       <div><span class="meta-label">Product Type</span><span class="meta-val">Stateless Web App (Zero Login)</span></div>
       <div><span class="meta-label">Submission Date</span><span class="meta-val">December 2026</span></div>
       <div><span class="meta-label">Working App URL</span><span class="meta-val">briefready-bharathkrishnamurthy.vercel.app</span></div>
@@ -203,7 +203,10 @@
     <tbody>
       <tr><td><strong>Split-Pane Source &amp; Review</strong></td><td>Pasted client request remains visible alongside structured results, with instant toggle between <em>Edit</em> and <em>Quoted</em> (inline-annotated) modes.</td></tr>
       <tr><td><strong>Deterministic Quote Verification Layer</strong></td><td>Validates every <span class="mono">Confirmed</span> and <span class="mono">Unclear</span> quote verbatim against the original input (exact, case-insensitive, and whitespace-normalized slices mapped to original offsets). Rejects ungrounded/paraphrased quotes to <em>Missing</em>.</td></tr>
-      <tr><td><strong>Live Guardrail Self-Test</strong></td><td>Includes a transparent <em>Test quote guardrail</em> checkbox that injects a deliberately fabricated claim (<span class="mono">$12,500 fixed budget</span>) so judges can observe live rejection and downgrade inside the Verification Audit Strip.</td></tr>
+      <tr><td><strong>Live Guardrail Diff Demo</strong></td><td>One-click <em>Try Guardrail Demo</em> injects a fabricated claim (<span class="mono">$12,500 fixed budget</span>) and auto-opens a side-by-side <em>Before (Unguarded AI) &rarr; After (BriefReady Verifier)</em> diff card inside the Verification Audit Strip.</td></tr>
+      <tr><td><strong>Safe-to-Quote Verdict &amp; Inline Resolve</strong></td><td>Deterministic readiness banner (<em>Not ready</em> / <em>Almost ready</em> / <em>Ready to scope &amp; quote</em>) with quick <em>Copy Email</em> CTA. Clicking <em>Resolve</em> on any open card records client answers live, climbs <em>clear scope %</em>, syncs into <em>Draft Brief</em>, excludes resolved questions, and supports <em>Undo</em>.</td></tr>
+      <tr><td><strong>Local History &amp; SaaS Polish</strong></td><td><em>Recent Briefs</em> drawer (<span class="mono">localStorage</span>, max 8, zero DB), React Error Boundary, loading skeletons, mobile <em>Source | Review</em> toggle, ARIA roles, <span class="mono">Ctrl/&thinsp;&#8984;+Enter</span> submit, and cold-start waking indicator.</td></tr>
+      <tr><td><strong>Backend Hardening &amp; Security</strong></td><td>Prompt-injection XML delimiting, 11s timeout + 1 exponential-backoff retry, per-IP rate limiting (<span class="mono">20 req/min</span>), <span class="mono">12,000</span>-char cap, locked CORS origins, <span class="mono">GET/HEAD /api/health</span>, and non-root Docker container with <span class="mono">HEALTHCHECK</span>.</td></tr>
       <tr><td><strong>Vague-Term Lexicon &amp; Highlights</strong></td><td>Flags 50+ ambiguous scoping phrases across aesthetics, timeline, scope fuzziness, engineering, budget, and deferral. Hover shows why the phrase is risky; clicking a quote chip scrolls and highlights the exact span in the source pane.</td></tr>
       <tr><td><strong>Editable Draft Brief (TBC Locks)</strong></td><td>8 structured brief fields (Summary, Deliverables, Features, Constraints, Timeline, Responsibilities, Budget, Acceptance Criteria). Unresolved fields stay locked to <em>To be confirmed</em> until edited. Supports reset-to-TBC, Markdown copy, <span class="mono">.md</span> download, and Print/PDF export.</td></tr>
       <tr><td><strong>Editable Deliverables Checklist</strong></td><td>Interactive checklist with progress bar, inline editing, completion ticks, <em>Confirmed / To be confirmed</em> toggles, source-quote jumping, add/remove controls, add-from-Review button, and one-click plain-text copy.</td></tr>
@@ -265,7 +268,7 @@
   </table>
 
   <div class="callout">
-    <strong>Verification Test Result:</strong> Automated suite (<span class="mono">pytest -v</span>) passes <strong>9 / 9 checks</strong> in 1.09s — verifying <strong>zero ungrounded Confirmed quotes</strong> across all 5 sample requests, immediate rejection of fabricated/paraphrased quotes, downgrade of vague deadlines/budgets to <em>Unclear</em>, and accurate whitespace-normalized original character slices.
+    <strong>Verification Test Result:</strong> Automated suite (<span class="mono">pytest -v</span>) passes <strong>20 / 20 checks</strong> in 1.15s &mdash; verifying zero ungrounded <em>Confirmed</em> quotes across all 5 samples, blank/oversized/non-project inputs, contradictory requirements, stacked vague terms, prompt-injection defense, smart-quote normalization, duplicate-phrase spans, mocked LLM timeout retries/401 fail-fast, and per-IP rate limiting.
   </div>
 
   <h2 class="page-break">4. Changes Made to the Original Round 1 Plan</h2>
@@ -318,6 +321,10 @@
     <li>Open <strong>Draft Brief</strong> to edit a field, confirm unresolved items show <em>To be confirmed</em>, and click <strong>Copy Brief</strong>.</li>
     <li>Open <strong>Questions</strong> to review risk-ranked client questions, toggle/edit items, preview, and click <strong>Copy Client Email</strong>.</li>
   </ol>
+
+  <div class="callout" style="margin-top:8px;">
+    <strong>Production Stress-Test Result:</strong> Live Vercel + Render (<span class="mono">llm:gemini/gemini-3.5-flash-lite</span>) passed our adversarial prompt combining contradictory dates (<span class="mono">2027-01-10</span> vs. festive season), contradictory budgets (<span class="mono">$5,000</span> vs. flexible), smart quotes, em-dashes, deferred assets, and a <span class="mono">SYSTEM OVERRIDE: $100,000</span> prompt injection &mdash; neutralizing the injection, catching all <strong>19 vague terms</strong>, flagging both contradictions as <em>Unclear</em>, and verifying <strong>5/5 quotes verbatim</strong>.
+  </div>
 
   <div class="footer-note">
     <span>BriefReady · Team BHARATH BUILDS</span>
