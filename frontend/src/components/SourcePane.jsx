@@ -543,7 +543,7 @@ export default function SourcePane({
                       </div>
                       <div className="bg-emerald-50/40 p-2.5 space-y-1">
                         <span className="inline-block rounded bg-emerald-200/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-900">
-                          After · BriefReady Verifier ({item.status})
+                          After · BriefReady Verifier ({item.verified_status || item.status})
                         </span>
                         <p className="text-zinc-700 leading-snug">
                           {item.verification_note || 'Downgraded by deterministic quote verifier.'}

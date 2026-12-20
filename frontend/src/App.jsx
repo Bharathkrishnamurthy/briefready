@@ -390,11 +390,12 @@ export default function App() {
   });
 
   const handleResolveRequirement = (item, answerText) => {
-    if (!analysis) return;
+    if (!analysis || item.id === 'req-guardrail-test') return;
     const updatedReqs = analysis.requirements.map((r) =>
       r.id === item.id
         ? {
             ...r,
+            verified_status: r.verified_status || r.status,
             prev_status_before_resolve: r.prev_status_before_resolve || r.status,
             status: 'confirmed',
             user_resolved: true,

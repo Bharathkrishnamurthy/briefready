@@ -95,7 +95,7 @@ export default function ReviewTabs({
           iconColor: 'text-emerald-600',
           showCopyCta: false,
         }
-      : confPct >= 50
+      : confPct >= 50 && highRiskCount < 2
         ? {
             label: 'Almost ready — confirm gaps first',
             sub: `${uncCount + missCount} item(s) still need clarification${highRiskCount > 0 ? ` (${highRiskCount} high-risk)` : ''} before locking an estimate.`,
@@ -281,7 +281,7 @@ export default function ReviewTabs({
                         className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800"
                       >
                         <ShieldAlert className="h-3 w-3" />
-                        Guardrail: {item.original_status} → {item.status}
+                        Guardrail: {item.original_status} → {item.verified_status || item.status}
                       </span>
                     )}
                   </div>
@@ -298,7 +298,7 @@ export default function ReviewTabs({
                       </button>
                     )}
 
-                    {item.status !== 'confirmed' && !item.user_resolved && onResolveRequirement && (
+                    {item.status !== 'confirmed' && !item.user_resolved && item.id !== 'req-guardrail-test' && onResolveRequirement && (
                       <button
                         type="button"
                         onClick={() => handleOpenResolve(item)}
