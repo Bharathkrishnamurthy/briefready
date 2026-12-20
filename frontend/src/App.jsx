@@ -4,6 +4,7 @@ import {
   Check,
   CheckSquare,
   FileText,
+  History,
   Mail,
   RotateCcw,
   ShieldCheck,
@@ -16,6 +17,7 @@ import ReviewTabs from './components/ReviewTabs.jsx';
 import EditableBrief from './components/EditableBrief.jsx';
 import Checklist from './components/Checklist.jsx';
 import ClientQuestions from './components/ClientQuestions.jsx';
+import HistoryDrawer from './components/HistoryDrawer.jsx';
 import { FALLBACK_SAMPLES } from './data/samples.js';
 import { analyzeBrief, fetchHealth, fetchSamples } from './utils/api.js';
 import {
@@ -28,6 +30,19 @@ import {
 } from './utils/formatters.js';
 
 const STORAGE_KEY = 'briefready_workspace_v1';
+const HISTORY_KEY = 'briefready_history_v1';
+const MAX_HISTORY = 8;
+
+function loadSavedHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function loadSavedState() {
   try {
@@ -67,6 +82,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [savedAt, setSavedAt] = useState(null);
+  const [history, setHistory] = useState(() => loadSavedHistory());
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -126,6 +143,15 @@ export default function App() {
     };
   }, []);
 
+  // Persist local history (up to 8 recent briefs, zero backend storage)
+  useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [history]);
+
   // Persist workspace locally in browser localStorage
   useEffect(() => {
     try {
@@ -183,6 +209,23 @@ export default function App() {
         setViewMode('annotated');
         setActiveTab('review');
         setMobilePane('review');
+        setHistory((prev) => {
+          const entry = {
+            request_id: res.request_id,
+            projectTitle: res.project_title,
+            inputText: res.original_text,
+            analysis: res,
+            briefFields: res.brief_fields,
+            checklist: res.checklist,
+            questions: res.questions,
+            emailSubject: res.email_subject,
+            savedAt: new Date().toISOString(),
+          };
+          const deduped = prev.filter(
+            (e) => e.request_id !== res.request_id && e.inputText.trim() !== res.original_text.trim(),
+          );
+          return [entry, ...deduped].slice(0, MAX_HISTORY);
+        });
         if (res.verification_stats.quotes_downgraded > 0) {
           showToast(
             `Reviewed — guardrail downgraded ${res.verification_stats.quotes_downgraded} ungrounded/vague claim(s)`,
@@ -215,6 +258,23 @@ export default function App() {
     },
     [runAnalysis, simulateHallucination],
   );
+
+  const handleLoadHistoryEntry = (entry) => {
+    setInputText(entry.inputText);
+    setProjectTitle(entry.projectTitle);
+    setAnalysis(entry.analysis);
+    setBriefFields(entry.briefFields || entry.analysis.brief_fields || []);
+    setChecklist(entry.checklist || entry.analysis.checklist || []);
+    setQuestions(entry.questions || entry.analysis.questions || []);
+    setEmailSubject(entry.emailSubject || entry.analysis.email_subject || '');
+    setActiveHighlight(null);
+    setActiveReqId(null);
+    setViewMode('annotated');
+    setActiveTab('review');
+    setMobilePane('review');
+    setHistoryOpen(false);
+    showToast(`Loaded "${entry.projectTitle}"`);
+  };
 
   const handleResetWorkspace = () => {
     setInputText('');
@@ -595,6 +655,21 @@ export default function App() {
               </span>
             )}
 
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              aria-label="Open recent briefs history"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition"
+            >
+              <History className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">History</span>
+              {history.length > 0 && (
+                <span className="rounded-full bg-zinc-100 px-1.5 py-0 font-mono text-[10px] text-zinc-600">
+                  {history.length}
+                </span>
+              )}
+            </button>
+
             {(analysis || inputText) && (
               <button
                 type="button"
@@ -962,6 +1037,25 @@ export default function App() {
       <footer className="border-t border-line/70 bg-white/60 py-3 px-6 text-center text-[11px] text-zinc-500 no-print">
         BriefReady · Built by <span className="font-semibold text-zinc-700">BHARATH BUILDS</span> for CodeWarriors India 2026 (Round 2) · Stateless processing, edits saved only in your browser
       </footer>
+
+      {/* Local Recent Briefs History Drawer */}
+      <HistoryDrawer
+        isOpen={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        items={history}
+        activeRequestId={analysis?.request_id}
+        onLoadEntry={handleLoadHistoryEntry}
+        onDeleteEntry={(reqId) => setHistory((prev) => prev.filter((e) => e.request_id !== reqId))}
+        onClearAll={() => {
+          setHistory([]);
+          try {
+            localStorage.removeItem(HISTORY_KEY);
+          } catch {
+            // ignore
+          }
+          showToast('History cleared');
+        }}
+      />
 
       {/* Toast Notification */}
       {toast && (
