@@ -1,0 +1,271 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  HelpCircle,
+  Info,
+  Plus,
+  Quote,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import { CATEGORY_LABELS } from '../utils/formatters.js';
+
+const STATUS_META = {
+  confirmed: {
+    label: 'Confirmed',
+    icon: CheckCircle2,
+    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    border: 'border-emerald-200/80 hover:border-emerald-300',
+    bar: 'bg-emerald-500',
+    dot: 'bg-emerald-500',
+  },
+  unclear: {
+    label: 'Unclear',
+    icon: AlertTriangle,
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+    border: 'border-amber-200/90 hover:border-amber-300',
+    bar: 'bg-amber-400',
+    dot: 'bg-amber-500',
+  },
+  missing: {
+    label: 'Missing',
+    icon: HelpCircle,
+    badge: 'bg-rose-50 text-rose-800 border-rose-200',
+    border: 'border-rose-200/80 hover:border-rose-300',
+    bar: 'bg-rose-400',
+    dot: 'bg-rose-500',
+  },
+};
+
+export default function ReviewTabs({
+  requirements,
+  questions,
+  stats,
+  activeReqId,
+  onSelectQuote,
+  onAddChecklistFromReq,
+  onOpenQuestions,
+}) {
+  const [filter, setFilter] = useState('all');
+
+  const filtered = useMemo(() => {
+    if (filter === 'all') return requirements;
+    return requirements.filter((r) => r.status === filter);
+  }, [requirements, filter]);
+
+  const confCount = stats?.confirmed_count || 0;
+  const uncCount = stats?.unclear_count || 0;
+  const missCount = stats?.missing_count || 0;
+  const rawTotal = confCount + uncCount + missCount;
+  const total = Math.max(1, rawTotal);
+  const confPct = rawTotal > 0 ? Math.round((confCount / total) * 100) : 0;
+  const uncPct = rawTotal > 0 ? Math.round((uncCount / total) * 100) : 0;
+  const missPct = rawTotal > 0 ? Math.max(0, 100 - confPct - uncPct) : 0;
+
+  return (
+    <div className="space-y-4">
+      {/* Three-state summary strip */}
+      <div className="rounded-xl border border-line bg-[#FCFBF8] p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              {confCount} Confirmed
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-amber-800">
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+              {uncCount} Unclear
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-rose-800">
+              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              {missCount} Missing
+            </span>
+          </div>
+
+          <div className="relative group inline-flex items-center">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-600 font-mono hover:bg-zinc-200/60 focus:outline-none focus:ring-2 focus:ring-zinc-400/40 transition"
+              aria-label={`Scope readiness formula: ${confCount} divided by (${confCount} plus ${uncCount} plus ${missCount}) equals ${confPct}%`}
+            >
+              <span>{confPct}% clear scope</span>
+              <span className="text-[10px] text-zinc-400">({confCount}/{rawTotal})</span>
+              <Info className="h-3 w-3 text-zinc-400 group-hover:text-zinc-700" />
+            </button>
+
+            {/* Deterministic Formula Tooltip */}
+            <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-2 z-30 w-64 rounded-xl border border-zinc-200 bg-white p-3 text-left shadow-elevated">
+              <p className="text-[11px] font-semibold text-ink">How clear scope % is calculated</p>
+              <p className="mt-1 font-mono text-[10px] text-zinc-600 bg-[#FAF9F6] border border-line rounded-md px-2 py-1">
+                Confirmed ÷ (Confirmed + Unclear + Missing)
+              </p>
+              <p className="mt-1.5 font-mono text-[11px] text-emerald-800 font-medium">
+                {confCount} ÷ ({confCount} + {uncCount} + {missCount}) = {rawTotal > 0 ? `${confCount} ÷ ${rawTotal} = ${confPct}%` : '0%'}
+              </p>
+              <p className="mt-1 text-[10px] leading-snug text-zinc-500">
+                Deterministic math computed solely from quote-verified counts — never an AI-guessed score.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-200/70">
+          <div className="bg-emerald-500 transition-all duration-500" style={{ width: `${confPct}%` }} />
+          <div className="bg-amber-400 transition-all duration-500" style={{ width: `${uncPct}%` }} />
+          <div className="bg-rose-400 transition-all duration-500" style={{ width: `${missPct}%` }} />
+        </div>
+      </div>
+
+      {/* Filter pills */}
+      <div className="flex flex-wrap items-center gap-1.5 no-print">
+        {[
+          { key: 'all', label: `All (${requirements.length})` },
+          { key: 'confirmed', label: `Confirmed (${stats?.confirmed_count || 0})` },
+          { key: 'unclear', label: `Unclear (${stats?.unclear_count || 0})` },
+          { key: 'missing', label: `Missing (${stats?.missing_count || 0})` },
+        ].map((pill) => (
+          <button
+            key={pill.key}
+            type="button"
+            onClick={() => setFilter(pill.key)}
+            className={`rounded-full px-3 py-1 text-xs font-medium border transition ${
+              filter === pill.key
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : 'border-line bg-white text-zinc-600 hover:border-zinc-400 hover:text-ink'
+            }`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Cards */}
+      <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
+        {filtered.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-zinc-500">
+            No items in this category.
+          </div>
+        ) : (
+          filtered.map((item) => {
+            const meta = STATUS_META[item.status] || STATUS_META.missing;
+            const Icon = meta.icon;
+            const isSelected = activeReqId === item.id;
+
+            return (
+              <article
+                key={item.id}
+                className={`rounded-xl border bg-white p-3.5 transition ${
+                  isSelected
+                    ? 'border-indigo-400 ring-2 ring-indigo-500/15 shadow-sm'
+                    : meta.border
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2 mb-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badge}`}
+                    >
+                      <Icon className="h-3 w-3" />
+                      {meta.label}
+                    </span>
+                    {item.status === 'confirmed' && item.vague_terms && item.vague_terms.length > 0 && (
+                      <span
+                        title="Core deliverable/action is verified verbatim, but an embedded phrase still needs client clarification."
+                        className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                      >
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        Needs clarification
+                      </span>
+                    )}
+                    <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600">
+                      {CATEGORY_LABELS[item.category] || item.category}
+                    </span>
+                    {item.original_status && (
+                      <span
+                        title={item.verification_note || 'Downgraded by deterministic quote guardrail'}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800"
+                      >
+                        <ShieldAlert className="h-3 w-3" />
+                        Guardrail: {item.original_status} → {item.status}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.status !== 'missing' && (
+                    <button
+                      type="button"
+                      onClick={() => onAddChecklistFromReq(item)}
+                      title="Add to deliverables checklist"
+                      className="no-print shrink-0 inline-flex items-center gap-1 rounded-md border border-line bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-zinc-400 hover:text-ink transition"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Checklist
+                    </button>
+                  )}
+                </div>
+
+                <h3 className="text-sm font-semibold text-ink leading-snug">{item.title}</h3>
+                {item.detail && <p className="mt-1 text-xs leading-relaxed text-zinc-600">{item.detail}</p>}
+
+                {/* Quote chip */}
+                {item.source_quote && item.quote_span ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectQuote(item)}
+                    className="mt-2.5 flex w-full items-start gap-2 rounded-lg border border-zinc-200/80 bg-[#FAF9F6] px-2.5 py-2 text-left hover:border-indigo-300 hover:bg-indigo-50/40 transition group"
+                    title="Click to highlight this exact quote in the Client Request pane"
+                  >
+                    <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-zinc-400 group-hover:text-indigo-600" />
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-mono text-[11px] leading-snug text-zinc-700 break-words">
+                        &ldquo;{item.source_quote}&rdquo;
+                      </span>
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                        <ShieldCheck className="h-3 w-3" />
+                        Verified verbatim · click to locate
+                      </span>
+                    </div>
+                  </button>
+                ) : (
+                  <div className="mt-2 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 px-2.5 py-1.5 text-[11px] text-rose-700">
+                    {item.verification_note || 'No verbatim source quote — marked To be confirmed.'}
+                  </div>
+                )}
+
+                {/* Vague terms pills */}
+                {item.vague_terms && item.vague_terms.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] font-medium text-amber-700 mr-0.5">Ambiguous:</span>
+                    {item.vague_terms.map((vt) => (
+                      <span
+                        key={vt}
+                        className="rounded border border-amber-300/80 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-900"
+                      >
+                        {vt}
+                      </span>
+                    ))}
+                    {item.status === 'confirmed' && onOpenQuestions && (() => {
+                      const linkedIdx = (questions || []).findIndex((q) => q.related_item_id === item.id);
+                      const linkLabel = linkedIdx >= 0 ? `→ Q${linkedIdx + 1} in Questions` : '→ Follow-up in Questions';
+                      return (
+                        <button
+                          type="button"
+                          onClick={onOpenQuestions}
+                          className="ml-1 inline-flex items-center gap-0.5 text-[10px] font-medium text-indigo-700 hover:underline no-print"
+                          title="Open the linked clarification question in the Questions tab"
+                        >
+                          {linkLabel}
+                        </button>
+                      );
+                    })()}
+                  </div>
+                )}
+              </article>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

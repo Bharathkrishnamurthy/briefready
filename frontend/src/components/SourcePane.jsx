@@ -1,0 +1,506 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Loader2,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+} from 'lucide-react';
+
+function buildSegments(text, activeHighlight, requirements, vagueTerms) {
+  if (!text) return [];
+
+  // Collect priority markers; activeHighlight always wins visual prominence
+  const events = [];
+
+  if (activeHighlight && activeHighlight.start >= 0 && activeHighlight.end <= text.length && activeHighlight.end > activeHighlight.start) {
+    events.push({
+      start: activeHighlight.start,
+      end: activeHighlight.end,
+      kind: 'active',
+      label: activeHighlight.label || 'Selected quote',
+      tooltip: activeHighlight.tooltip || 'Selected requirement quote',
+      priority: 3,
+    });
+  }
+
+  for (const vt of vagueTerms || []) {
+    if (vt.span && vt.span.end > vt.span.start && vt.span.end <= text.length) {
+      events.push({
+        start: vt.span.start,
+        end: vt.span.end,
+        kind: 'vague',
+        label: vt.term,
+        tooltip: `${vt.reason} — Ask: ${vt.suggested_clarification}`,
+        priority: 2,
+        id: vt.id,
+      });
+    }
+  }
+
+  for (const req of requirements || []) {
+    if (
+      req.status === 'confirmed' &&
+      req.quote_verified &&
+      req.quote_span &&
+      req.quote_span.end > req.quote_span.start &&
+      req.quote_span.end <= text.length
+    ) {
+      events.push({
+        start: req.quote_span.start,
+        end: req.quote_span.end,
+        kind: 'confirmed',
+        label: req.title,
+        tooltip: `Confirmed: ${req.title}`,
+        priority: 1,
+        id: req.id,
+      });
+    }
+  }
+
+  // Sweep line across exact character offsets so nested/overlapping marks never corrupt text
+  const points = new Set([0, text.length]);
+  for (const ev of events) {
+    points.add(ev.start);
+    points.add(ev.end);
+  }
+  const sortedPoints = Array.from(points).sort((a, b) => a - b);
+
+  const segments = [];
+  for (let i = 0; i < sortedPoints.length - 1; i++) {
+    const segStart = sortedPoints[i];
+    const segEnd = sortedPoints[i + 1];
+    if (segStart >= segEnd) continue;
+
+    const covering = events.filter((e) => e.start <= segStart && e.end >= segEnd);
+    const hasActive = covering.some((e) => e.kind === 'active');
+    const hasVague = covering.find((e) => e.kind === 'vague');
+    const hasConfirmed = covering.find((e) => e.kind === 'confirmed');
+
+    let kind = 'plain';
+    let tooltip = '';
+    let isFirstOfActive = false;
+    let isLastOfActive = false;
+
+    if (hasActive) {
+      kind = 'active';
+      const activeEv = covering.find((e) => e.kind === 'active');
+      tooltip = hasVague ? `${activeEv.tooltip} | Vague: ${hasVague.tooltip}` : activeEv.tooltip;
+      isFirstOfActive = activeEv.start === segStart;
+      isLastOfActive = activeEv.end === segEnd;
+    } else if (hasVague) {
+      kind = 'vague';
+      tooltip = hasVague.tooltip;
+    } else if (hasConfirmed) {
+      kind = 'confirmed';
+      tooltip = hasConfirmed.tooltip;
+    }
+
+    segments.push({
+      key: `${segStart}-${segEnd}`,
+      text: text.slice(segStart, segEnd),
+      kind,
+      tooltip,
+      isFirstOfActive,
+      isLastOfActive,
+      vagueId: hasVague?.id || null,
+      reqId: hasConfirmed?.id || null,
+    });
+  }
+  return segments;
+}
+
+export default function SourcePane({
+  inputText,
+  onInputChange,
+  samples,
+  onPickSample,
+  onAnalyze,
+  loading,
+  error,
+  analysis,
+  activeHighlight,
+  onSelectVagueTerm,
+  onAskVagueTerm,
+  onSelectRequirementId,
+  simulateHallucination,
+  onToggleSimulateHallucination,
+  extractionMode,
+  onExtractionModeChange,
+  llmInfo,
+  viewMode,
+  onViewModeChange,
+}) {
+  const activeRef = useRef(null);
+  const [auditOpen, setAuditOpen] = useState(false);
+
+  const hasAnalysisForCurrentText = Boolean(analysis && analysis.original_text.trim() === inputText.trim());
+  const showingAnnotated = viewMode === 'annotated' && hasAnalysisForCurrentText;
+
+  const segments = useMemo(() => {
+    if (!showingAnnotated) return [];
+    return buildSegments(
+      analysis.original_text,
+      activeHighlight,
+      analysis.requirements,
+      analysis.vague_terms,
+    );
+  }, [showingAnnotated, analysis, activeHighlight]);
+
+  useEffect(() => {
+    if (showingAnnotated && activeRef.current) {
+      activeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeHighlight, showingAnnotated]);
+
+  const downgradedItems = useMemo(
+    () => (analysis?.requirements || []).filter((r) => r.original_status !== null),
+    [analysis],
+  );
+
+  const stats = analysis?.verification_stats;
+
+  return (
+    <section className="flex flex-col rounded-2xl border border-line bg-white shadow-card overflow-hidden">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 bg-[#FCFCFA]">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-semibold">
+            1
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-ink leading-tight">Client Request</h2>
+            <p className="text-[11px] text-zinc-500">Original wording stays visible &amp; untouched</p>
+          </div>
+        </div>
+
+        {hasAnalysisForCurrentText && (
+          <div className="inline-flex rounded-lg border border-line bg-zinc-100/80 p-0.5 text-xs no-print">
+            <button
+              type="button"
+              onClick={() => onViewModeChange('annotated')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                showingAnnotated ? 'bg-white text-ink shadow-sm' : 'text-zinc-600 hover:text-ink'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              Quoted
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewModeChange('edit')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                !showingAnnotated ? 'bg-white text-ink shadow-sm' : 'text-zinc-600 hover:text-ink'
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Sample chips */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line/70 px-4 py-2 bg-white no-print">
+        <span className="text-[11px] font-medium text-zinc-400 shrink-0 mr-1">Samples:</span>
+        {samples.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onPickSample(s)}
+            className="shrink-0 rounded-full border border-line bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white transition"
+            title={`${s.channel}: ${s.summary}`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Main body */}
+      <div className="p-4 flex-1 flex flex-col gap-3 min-h-[260px]">
+        {showingAnnotated ? (
+          <div className="flex flex-col gap-3 flex-1">
+            <div className="rounded-xl border border-line bg-[#FCFBF8] p-4 text-[14px] leading-relaxed text-zinc-800 whitespace-pre-wrap font-normal overflow-y-auto max-h-[420px]">
+              {segments.map((seg) => {
+                if (seg.kind === 'active') {
+                  return (
+                    <mark
+                      key={seg.key}
+                      ref={seg.isFirstOfActive ? activeRef : null}
+                      title={seg.tooltip}
+                      className={`quote-active bg-indigo-100/90 text-indigo-950 border-b-2 border-indigo-500 transition ${
+                        seg.isFirstOfActive ? 'rounded-l pl-0.5' : ''
+                      } ${seg.isLastOfActive ? 'rounded-r pr-0.5' : ''} ${
+                        seg.vagueId ? 'bg-amber-100/90 text-amber-950' : ''
+                      }`}
+                    >
+                      {seg.text}
+                    </mark>
+                  );
+                }
+                if (seg.kind === 'vague') {
+                  return (
+                    <mark
+                      key={seg.key}
+                      title={seg.tooltip}
+                      onClick={() => seg.vagueId && onSelectVagueTerm(seg.vagueId)}
+                      className="cursor-pointer rounded bg-amber-100/90 px-0.5 text-amber-950 border-b-2 border-amber-400 hover:bg-amber-200/80 transition"
+                    >
+                      {seg.text}
+                    </mark>
+                  );
+                }
+                if (seg.kind === 'confirmed') {
+                  return (
+                    <mark
+                      key={seg.key}
+                      title={seg.tooltip}
+                      onClick={() => seg.reqId && onSelectRequirementId(seg.reqId)}
+                      className="cursor-pointer rounded bg-emerald-50/90 px-0.5 text-emerald-950 border-b border-emerald-400 hover:bg-emerald-100 transition"
+                    >
+                      {seg.text}
+                    </mark>
+                  );
+                }
+                return <React.Fragment key={seg.key}>{seg.text}</React.Fragment>;
+              })}
+            </div>
+
+            {/* Highlight legend */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-600 no-print">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-100 border border-emerald-500" />
+                Verified quote
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-amber-100 border border-amber-500" />
+                Vague wording (hover or click)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-indigo-100 ring-1 ring-indigo-500" />
+                Active citation
+              </span>
+            </div>
+
+            {/* Detected Vague Terms mini-list */}
+            {analysis.vague_terms.length > 0 && (
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 mb-2">
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                  Flagged Vague Terms ({analysis.vague_terms.length})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {analysis.vague_terms.map((vt) => (
+                    <span
+                      key={vt.id}
+                      className="inline-flex items-center overflow-hidden rounded-md border border-amber-300/80 bg-white text-[11px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectVagueTerm(vt.id)}
+                        title={`${vt.reason}\nClick to highlight in source`}
+                        className="px-2 py-0.5 font-mono text-amber-900 hover:bg-amber-100 transition"
+                      >
+                        &ldquo;{vt.term}&rdquo;
+                      </button>
+                      {onAskVagueTerm && (
+                        <button
+                          type="button"
+                          onClick={() => onAskVagueTerm(vt)}
+                          title={`Ask client: ${vt.suggested_clarification}`}
+                          className="border-l border-amber-200 bg-amber-50/70 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 hover:bg-amber-200/70 transition no-print"
+                        >
+                          Ask client
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 flex-1">
+            <label htmlFor="client-request-input" className="sr-only">
+              Paste client project request
+            </label>
+            <textarea
+              id="client-request-input"
+              value={inputText}
+              onChange={(e) => onInputChange(e.target.value)}
+              placeholder="Paste a raw client message from WhatsApp, Slack, or email...&#10;&#10;Example: “Hey, we need a modern website quickly for our startup. Keep it simple and SEO-friendly, maybe a contact form etc. We'll send copy later.”"
+              className="w-full flex-1 min-h-[220px] resize-y rounded-xl border border-line bg-[#FCFBF8] p-3.5 text-[14px] leading-relaxed text-ink placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900/5 transition"
+              maxLength={20000}
+            />
+            <div className="flex items-center justify-between text-[11px] text-zinc-500">
+              <span>Zero-integration · Stateless (never stored on server)</span>
+              <span className="font-mono">{inputText.length.toLocaleString()} / 20,000</span>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-start gap-2">
+            <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Controls */}
+        <div className="space-y-2.5 pt-1 no-print">
+          {/* Engine Mode Selector (Live LLM + Deterministic Fallback) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-[#FAF9F6] px-3 py-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-700">
+              <Cpu className="h-3.5 w-3.5 text-zinc-500" />
+              <span>Engine:</span>
+              <span
+                className={`rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                  llmInfo?.configured
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                }`}
+                title={
+                  llmInfo?.configured
+                    ? `Connected to ${llmInfo.provider} (${llmInfo.model}). Automatically falls back to deterministic-local if rate-limited or offline.`
+                    : 'No LLM_API_KEY detected on backend. Set LLM_API_KEY in backend/.env to enable Gemini/Groq; safe deterministic-local fallback is active.'
+                }
+              >
+                {llmInfo?.configured ? `${llmInfo.provider} live` : 'fallback active'}
+              </span>
+            </div>
+
+            <div className="inline-flex rounded-lg border border-line bg-zinc-100/90 p-0.5 text-[11px]">
+              {[
+                { key: 'auto', label: 'Auto', title: 'Uses live LLM (Gemini/Groq) when configured, with automatic fallback to deterministic-local on rate limit or outage.' },
+                { key: 'llm', label: 'Live LLM', title: 'Requests live LLM extraction (falls back safely to deterministic-local if key missing, offline, or rate-limited).' },
+                { key: 'deterministic', label: 'Local', title: 'Forces instant deterministic rule-based extraction with zero external API calls.' },
+              ].map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  title={opt.title}
+                  onClick={() => onExtractionModeChange(opt.key)}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    extractionMode === opt.key
+                      ? 'bg-white text-ink shadow-sm'
+                      : 'text-zinc-600 hover:text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              className="inline-flex items-center gap-2 text-[11px] text-zinc-600 cursor-pointer select-none"
+              title="Injects one deliberately fabricated AI claim to prove the deterministic Python Quote Verification Layer rejects ungrounded quotes."
+            >
+              <input
+                type="checkbox"
+                checked={simulateHallucination}
+                onChange={(e) => onToggleSimulateHallucination(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500"
+              />
+              <span>Test quote guardrail (inject 1 fake claim)</span>
+            </label>
+
+            <button
+              type="button"
+              disabled={loading || !inputText.trim()}
+              onClick={onAnalyze}
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Verifying quotes...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  {hasAnalysisForCurrentText ? 'Re-analyze' : 'Review Brief'}
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Verification Audit Strip */}
+      {stats && (
+        <div className="border-t border-line bg-[#FAF9F6] px-4 py-2.5 space-y-2">
+          {analysis.engine === 'deterministic-fallback' && analysis.llm_fallback_reason && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-300/90 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+              <div>
+                <span className="font-semibold">Automatic Fallback Active: </span>
+                {analysis.llm_fallback_reason}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setAuditOpen((o) => !o)}
+            className="flex w-full items-center justify-between gap-2 text-left text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                {stats.quotes_verified}/{stats.quotes_checked} quotes verified
+              </span>
+              {stats.quotes_downgraded > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-800">
+                  {stats.quotes_downgraded} downgraded
+                </span>
+              )}
+              <span className="text-[11px] text-zinc-500">
+                Engine: <span className="font-mono">{analysis.engine}</span>
+              </span>
+            </div>
+            {auditOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
+            )}
+          </button>
+
+          {auditOpen && (
+            <div className="mt-2.5 space-y-2 border-t border-line/70 pt-2.5 text-[11px] text-zinc-600">
+              {analysis.llm_fallback_reason && (
+                <div className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-zinc-600">
+                  <span className="font-medium text-zinc-800">Engine note: </span>
+                  {analysis.llm_fallback_reason}
+                </div>
+              )}
+              <p className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                Every Confirmed and Unclear item was verified verbatim against the pasted source string before rendering.
+              </p>
+              {downgradedItems.length > 0 && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-2 space-y-1">
+                  <p className="font-semibold text-rose-900">Guardrail rejections / downgrades:</p>
+                  {downgradedItems.map((item) => (
+                    <div key={item.id} className="text-rose-800">
+                      <span className="font-medium">{item.title}</span> — {item.original_status} →{' '}
+                      <span className="font-semibold">{item.status}</span>
+                      {item.verification_note ? `: ${item.verification_note}` : ''}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

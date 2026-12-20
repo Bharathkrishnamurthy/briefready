@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BriefReady — Round 2 Updated Project Report</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 16mm 15mm 16mm 15mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Inter, -apple-system, Arial, sans-serif;
+      color: #18181b;
+      line-height: 1.5;
+      font-size: 9.8pt;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+    }
+    .cover {
+      border-bottom: 2px solid #18181b;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+    }
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 7.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 99px;
+      border: 1px solid #d4d4d8;
+      background: #f4f4f5;
+      color: #3f3f46;
+    }
+    .badge-emerald { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .badge-amber { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+    .badge-rose { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+    h1 {
+      font-size: 21pt;
+      letter-spacing: -0.02em;
+      margin: 4px 0 6px 0;
+      color: #09090b;
+    }
+    .subtitle {
+      font-size: 11pt;
+      color: #52525b;
+      margin: 0 0 10px 0;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: #f8f8f6;
+      border: 1px solid #e4e4df;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 8.5pt;
+    }
+    .meta-label { color: #71717a; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.04em; display: block; }
+    .meta-val { font-weight: 600; color: #18181b; }
+    h2 {
+      font-size: 12.2pt;
+      margin: 18px 0 7px 0;
+      padding-bottom: 3px;
+      border-bottom: 1px solid #e4e4df;
+      color: #09090b;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 9.8pt;
+      margin: 10px 0 3px 0;
+      color: #18181b;
+    }
+    p { margin: 4px 0 7px 0; color: #27272a; }
+    ul, ol { margin: 4px 0 8px 0; padding-left: 18px; }
+    li { margin-bottom: 3.5px; color: #27272a; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px 0;
+      font-size: 8.6pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #e4e4df;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f4f4f1;
+      font-weight: 700;
+      color: #18181b;
+    }
+    .callout {
+      border-left: 3px solid #047857;
+      background: #ecfdf5;
+      padding: 9px 12px;
+      border-radius: 0 6px 6px 0;
+      margin: 10px 0;
+      font-size: 8.8pt;
+      color: #064e3b;
+      page-break-inside: avoid;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin: 8px 0 10px 0;
+      page-break-inside: avoid;
+    }
+    .card {
+      border: 1px solid #e4e4df;
+      border-radius: 7px;
+      padding: 9px 10px;
+      background: #fcfcfa;
+      font-size: 8.3pt;
+    }
+    .r3-card {
+      border: 1px solid #d4d4d8;
+      border-left: 3px solid #18181b;
+      border-radius: 0 7px 7px 0;
+      padding: 9px 12px;
+      margin: 8px 0;
+      background: #fafafa;
+      page-break-inside: avoid;
+    }
+    .arch-box {
+      border: 1px solid #e4e4df;
+      border-radius: 8px;
+      padding: 10px;
+      background: #fcfcfa;
+      margin: 8px 0 12px 0;
+      page-break-inside: avoid;
+    }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 8.3pt; background: #f4f4f5; padding: 1px 4px; border-radius: 3px; }
+    .footer-note {
+      margin-top: 18px;
+      padding-top: 8px;
+      border-top: 1px solid #e4e4df;
+      font-size: 7.8pt;
+      color: #71717a;
+      display: flex;
+      justify-content: space-between;
+    }
+    .page-break { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <div class="cover">
+    <div class="badge-row">
+      <span class="badge">CodeWarriors India 2026</span>
+      <span class="badge">Round 2 — The Build</span>
+      <span class="badge badge-emerald">Quote-Verified</span>
+      <span class="badge badge-amber">Vague-Term Scanner</span>
+      <span class="badge badge-rose">TBC Locks</span>
+    </div>
+    <h1>BriefReady</h1>
+    <p class="subtitle">Quote-Grounded Project Brief Review — Separating confirmed client requirements from vague wording and missing decisions without inventing assumptions.</p>
+    <div class="meta-grid">
+      <div><span class="meta-label">Team</span><span class="meta-val">BHARATH BUILDS</span></div>
+      <div><span class="meta-label">Product Type</span><span class="meta-val">Stateless Web App (Zero Login)</span></div>
+      <div><span class="meta-label">Submission Date</span><span class="meta-val">December 2026</span></div>
+      <div><span class="meta-label">Working App URL</span><span class="meta-val">[Insert Deployed Vercel Link]</span></div>
+      <div><span class="meta-label">API Health URL</span><span class="meta-val">[Insert Deployed Render Link]/api/health</span></div>
+      <div><span class="meta-label">Source Repository</span><span class="meta-val">[Insert Public GitHub Repo Link]</span></div>
+    </div>
+  </div>
+
+  <h2>1. Executive Summary &amp; Problem Solved</h2>
+  <p>Freelancers, agencies, and small product teams regularly receive incomplete project requests over WhatsApp, Slack, and email—such as <em>&ldquo;Build a modern website quickly on a reasonable budget.&rdquo;</em> Standard AI tools try to be helpful by silently inventing missing page counts, features, timelines, and responsibilities, which causes misaligned expectations, scope creep, and unpaid rework.</p>
+  <p><strong>BriefReady</strong> turns any single pasted project request into a structured, editable brief review grounded strictly in verbatim source evidence. Instead of guessing missing scope, it applies a three-state epistemic model backed by a deterministic Python Quote Verification Layer.</p>
+
+  <div class="card-grid">
+    <div class="card" style="border-color:#a7f3d0; background:#ecfdf5;">
+      <strong style="color:#047857;">Confirmed</strong>
+      <p style="margin-top:3px; color:#065f46;">Explicitly stated in the request and verified verbatim inside the pasted text with exact character offsets.</p>
+    </div>
+    <div class="card" style="border-color:#fde68a; background:#fffbeb;">
+      <strong style="color:#b45309;">Unclear</strong>
+      <p style="margin-top:3px; color:#92400e;">Quoted verbatim, but contains ambiguous scoping language such as <em>modern</em>, <em>simple</em>, <em>ASAP</em>, <em>quickly</em>, or <em>etc.</em></p>
+    </div>
+    <div class="card" style="border-color:#fecdd3; background:#fff1f2;">
+      <strong style="color:#be123c;">Missing / TBC</strong>
+      <p style="margin-top:3px; color:#9f1239;">Unstated decisions—or hallucinated claims rejected by the guardrail—locked to <em>To be confirmed</em>.</p>
+    </div>
+  </div>
+
+  <h2>2. Completed Features (Round 2 Working Build)</h2>
+  <table>
+    <thead>
+      <tr><th style="width:28%;">Feature</th><th>What Works End-to-End</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Split-Pane Source &amp; Review</strong></td><td>Pasted client request remains visible alongside structured results, with instant toggle between <em>Edit</em> and <em>Quoted</em> (inline-annotated) modes.</td></tr>
+      <tr><td><strong>Deterministic Quote Verification Layer</strong></td><td>Validates every <span class="mono">Confirmed</span> and <span class="mono">Unclear</span> quote verbatim against the original input (exact, case-insensitive, and whitespace-normalized slices mapped to original offsets). Rejects ungrounded/paraphrased quotes to <em>Missing</em>.</td></tr>
+      <tr><td><strong>Live Guardrail Self-Test</strong></td><td>Includes a transparent <em>Test quote guardrail</em> checkbox that injects a deliberately fabricated claim (<span class="mono">$12,500 fixed budget</span>) so judges can observe live rejection and downgrade inside the Verification Audit Strip.</td></tr>
+      <tr><td><strong>Vague-Term Lexicon &amp; Highlights</strong></td><td>Flags 50+ ambiguous scoping phrases across aesthetics, timeline, scope fuzziness, engineering, budget, and deferral. Hover shows why the phrase is risky; clicking a quote chip scrolls and highlights the exact span in the source pane.</td></tr>
+      <tr><td><strong>Editable Draft Brief (TBC Locks)</strong></td><td>8 structured brief fields (Summary, Deliverables, Features, Constraints, Timeline, Responsibilities, Budget, Acceptance Criteria). Unresolved fields stay locked to <em>To be confirmed</em> until edited. Supports reset-to-TBC, Markdown copy, <span class="mono">.md</span> download, and Print/PDF export.</td></tr>
+      <tr><td><strong>Editable Deliverables Checklist</strong></td><td>Interactive checklist with progress bar, inline editing, completion ticks, <em>Confirmed / To be confirmed</em> toggles, source-quote jumping, add/remove controls, add-from-Review button, and one-click plain-text copy.</td></tr>
+      <tr><td><strong>Risk-Ranked Client Questions</strong></td><td>Concise follow-up questions sorted <em>High &rarr; Medium &rarr; Low</em> risk, editable inline, toggleable inclusion, editable email subject, custom question input, live email preview, and one-click <em>Copy Client Email</em>.</td></tr>
+      <tr><td><strong>5 One-Click Sample Requests</strong></td><td>Realistic curated requests across WhatsApp, Slack, Email, and Formal RFP—from ultra-vague one-liners to a well-scoped brief—so judges can test contrast immediately with zero setup.</td></tr>
+      <tr><td><strong>Stateless Backend + Local Persistence</strong></td><td>No accounts, login, or server database. Requests are processed in memory; in-progress edits persist locally via browser <span class="mono">localStorage</span>.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Architecture &amp; Technology Stack</h2>
+  <div class="arch-box">
+    <svg width="100%" height="92" viewBox="0 0 700 92" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#52525b" />
+        </marker>
+      </defs>
+      <rect x="6" y="16" width="128" height="60" rx="8" fill="#ffffff" stroke="#18181b" stroke-width="1.3"/>
+      <text x="70" y="39" text-anchor="middle" font-size="10" font-weight="700" fill="#18181b">React Split-Pane</text>
+      <text x="70" y="54" text-anchor="middle" font-size="8.2" fill="#52525b">Paste / Sample Input</text>
+      <text x="70" y="66" text-anchor="middle" font-size="7.6" fill="#71717a">localStorage auto-save</text>
+
+      <line x1="134" y1="46" x2="162" y2="46" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+      <rect x="166" y="16" width="144" height="60" rx="8" fill="#f4f4f5" stroke="#52525b" stroke-width="1.2"/>
+      <text x="238" y="37" text-anchor="middle" font-size="10" font-weight="700" fill="#18181b">Extraction Engine</text>
+      <text x="238" y="52" text-anchor="middle" font-size="8" fill="#3f3f46">LLM (Gemini / OpenAI)</text>
+      <text x="238" y="64" text-anchor="middle" font-size="7.8" fill="#047857">+ Deterministic Fallback</text>
+
+      <line x1="310" y1="46" x2="338" y2="46" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+      <rect x="342" y="12" width="174" height="68" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+      <text x="429" y="33" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">Python Quote Verifier</text>
+      <text x="429" y="48" text-anchor="middle" font-size="7.8" fill="#065f46">1. Verbatim span matcher</text>
+      <text x="429" y="60" text-anchor="middle" font-size="7.8" fill="#065f46">2. 50+ vague-term scanner</text>
+      <text x="429" y="72" text-anchor="middle" font-size="7.8" fill="#065f46">3. Downgrade &amp; TBC locks</text>
+
+      <line x1="516" y1="46" x2="544" y2="46" stroke="#52525b" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+      <rect x="548" y="16" width="146" height="60" rx="8" fill="#ffffff" stroke="#18181b" stroke-width="1.3"/>
+      <text x="621" y="37" text-anchor="middle" font-size="10" font-weight="700" fill="#18181b">Editable Workspace</text>
+      <text x="621" y="51" text-anchor="middle" font-size="7.9" fill="#52525b">Review · Draft Brief</text>
+      <text x="621" y="63" text-anchor="middle" font-size="7.9" fill="#52525b">Checklist · Client Email</text>
+    </svg>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th style="width:24%;">Layer</th><th style="width:32%;">Selected Stack</th><th>Implementation Detail</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Frontend</td><td>React 18, Vite 6, Tailwind CSS 3, Lucide</td><td>Responsive split-pane studio UI, sweep-line character highlight renderer, inline editing, clipboard API, print stylesheet.</td></tr>
+      <tr><td>Backend API</td><td>Python 3.11+, FastAPI, Pydantic v2</td><td>Stateless endpoints: <span class="mono">GET /api/health</span>, <span class="mono">GET /api/samples</span>, <span class="mono">POST /api/analyze</span> with strict schema validation.</td></tr>
+      <tr><td>Extraction Layer</td><td>Dual-mode (<span class="mono">httpx</span> LLM + deterministic)</td><td>Supports Google Gemini &amp; OpenAI-compatible APIs via env vars; automatically falls back to <span class="mono">deterministic_extractor.py</span> on missing key or outage.</td></tr>
+      <tr><td>Guardrail</td><td>Pure Python (<span class="mono">verifier.py</span>)</td><td>Zero-hallucination verbatim substring &amp; offset verifier, blocking vague-term downgrades, and <span class="mono">VerificationStats</span> telemetry.</td></tr>
+      <tr><td>Persistence &amp; QA</td><td><span class="mono">localStorage</span> + Pytest</td><td>Browser-only edit persistence; 9 automated pytest checks covering API, all 5 samples, hallucination rejection, and vague-term downgrades.</td></tr>
+      <tr><td>Deployment</td><td>Vercel + Render Blueprint</td><td>Includes <span class="mono">frontend/vercel.json</span>, <span class="mono">render.yaml</span>, and <span class="mono">backend/Dockerfile</span> for reproducible zero-login hosting.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Verification Test Result:</strong> Automated suite (<span class="mono">pytest -v</span>) passes <strong>9 / 9 checks</strong> in 1.09s — verifying <strong>zero ungrounded Confirmed quotes</strong> across all 5 sample requests, immediate rejection of fabricated/paraphrased quotes, downgrade of vague deadlines/budgets to <em>Unclear</em>, and accurate whitespace-normalized original character slices.
+  </div>
+
+  <h2 class="page-break">4. Changes Made to the Original Round 1 Plan</h2>
+  <table>
+    <thead>
+      <tr><th style="width:26%;">Original Plan (Round 1)</th><th style="width:32%;">What Changed in Round 2</th><th>Why the Change Improves the Product</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Single free-tier LLM API extraction path</td><td>Added a built-in deterministic rule-based extractor as automatic fallback alongside live LLM extraction.</td><td>Eliminates failure modes from rate limits, quota exhaustion, or missing keys so judges always get a working review in under 1 second.</td></tr>
+      <tr><td>Single LLM vendor integration</td><td>Implemented provider-agnostic <span class="mono">httpx</span> REST support for Gemini and any OpenAI-compatible endpoint.</td><td>Removes heavy SDK lock-in and makes self-hosting or switching free-tier models a one-line env var change.</td></tr>
+      <tr><td>Boolean verbatim substring check</td><td>Upgraded to exact <span class="mono">{start, end}</span> span mapping with whitespace-normalized exact slicing.</td><td>Powers accurate click-to-highlight quote jumping and overlap-safe inline vague-term annotations without corrupting text.</td></tr>
+      <tr><td>Static guardrail claim in docs</td><td>Added interactive <em>Test quote guardrail</em> self-test checkbox &amp; expandable Verification Audit Strip.</td><td>Lets judges verify hallucination rejection firsthand instead of taking our architecture diagram on trust.</td></tr>
+      <tr><td>Copy-only export controls</td><td>Added Markdown (<span class="mono">.md</span>) file download and print-optimized PDF export alongside clipboard copy.</td><td>Supports real freelance workflows where draft briefs must be saved or attached before kickoff.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5. Three Major Improvements Planned for Round 3</h2>
+  <p>These additions meaningfully expand BriefReady&rsquo;s scoping intelligence and end-to-end freelance workflow (functional product capabilities aligned with the Round 1 proposal&rsquo;s Future Scope, not cosmetic tweaks):</p>
+
+  <div class="r3-card">
+    <h3>1. Multi-Turn Client Reply Tracker (Thread Resolution Engine)</h3>
+    <p><strong>What it does:</strong> Allows users to paste a client&rsquo;s follow-up email or chat reply into an active brief workspace.</p>
+    <p><strong>How it works:</strong> Re-runs the LLM + deterministic quote verifier against the new reply, automatically flipping <em>Missing</em> and <em>Unclear</em> items to <em>Confirmed</em> with updated verbatim quotes and displaying scope-clarity progression (e.g., <span class="mono">38% &rarr; 85% clear scope</span>).</p>
+  </div>
+  <div class="r3-card">
+    <h3>2. Domain-Specific Scoping Profiles</h3>
+    <p><strong>What it does:</strong> Adds selectable project profiles (<strong>General Website</strong>, <strong>E-Commerce Store</strong>, <strong>SaaS MVP</strong>, <strong>Mobile App</strong>) prior to analysis.</p>
+    <p><strong>How it works:</strong> Tailors the <em>Missing</em> decision checks to industry-specific blind spots&mdash;for example, checking payment gateway, shipping/tax rules, SKU count, and return policy for e-commerce, or user roles, auth, and integrations for a SaaS MVP.</p>
+  </div>
+  <div class="r3-card">
+    <h3>3. Client-Ready PDF Export &amp; Shareable Read-Only Brief</h3>
+    <p><strong>What it does:</strong> Exports a clean, formatted PDF brief (or shareable read-only snapshot) containing only <em>Confirmed</em> requirements, &ldquo;To be confirmed&rdquo; placeholders, the editable deliverables checklist, and prioritized clarification questions.</p>
+    <p><strong>How it works:</strong> Completes the real-world freelance workflow by giving users a sign-off-ready document they can attach directly to a client email rather than copying raw text.</p>
+  </div>
+
+  <h2>6. Responsible Design, Privacy &amp; Tool Disclosures</h2>
+  <ul>
+    <li><strong>Stateless Server Design:</strong> Pasted client messages are processed strictly in memory and are never stored in a backend database. User edits live exclusively inside the browser&rsquo;s <span class="mono">localStorage</span> and can be wiped anytime using <em>Clear</em>.</li>
+    <li><strong>Human-in-the-Loop Oversight:</strong> BriefReady never sends messages automatically or silently fills unresolved gaps. Users review, edit, and verify every field before copying or sharing.</li>
+    <li><strong>External Libraries &amp; APIs:</strong> React, Vite, Tailwind CSS, Lucide React, FastAPI, Pydantic, Uvicorn, HTTPX, python-dotenv, Pytest; optional external LLM extraction via Google Gemini API or OpenAI-compatible Chat Completions API.</li>
+    <li><strong>AI-Assisted Development Disclosure:</strong> In accordance with CodeWarriors India 2026 submission rules, AI coding assistance was used to help scaffold code, write automated tests, and draft documentation. Architecture, guardrail invariants, verification tests, and final outputs were reviewed and verified by team <strong>BHARATH BUILDS</strong>.</li>
+  </ul>
+
+  <h2>7. Quick Verification Checklist (For Judges)</h2>
+  <ol>
+    <li>Open the live app link in an incognito/private browser window (no login required).</li>
+    <li>Click the <strong>Vague Website</strong> sample card to auto-analyze and inspect <em>Confirmed</em>, <em>Unclear</em>, and <em>Missing</em> items.</li>
+    <li>Click any verbatim quote chip on the right to watch the exact phrase highlight and scroll on the left.</li>
+    <li>Toggle <strong>Test quote guardrail (inject 1 fake claim)</strong> and click <strong>Re-analyze</strong>; expand the Verification Audit Strip to see the fabricated <span class="mono">$12,500</span> budget rejected and downgraded to <em>Missing</em>.</li>
+    <li>Open <strong>Draft Brief</strong> to edit a field, confirm unresolved items show <em>To be confirmed</em>, and click <strong>Copy Brief</strong>.</li>
+    <li>Open <strong>Questions</strong> to review risk-ranked client questions, toggle/edit items, preview, and click <strong>Copy Client Email</strong>.</li>
+  </ol>
+
+  <div class="footer-note">
+    <span>BriefReady · Team BHARATH BUILDS</span>
+    <span>CodeWarriors India 2026 · Round 2 Submission Report</span>
+  </div>
+</body>
+</html>

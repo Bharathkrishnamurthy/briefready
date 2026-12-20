@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import os
+import uuid
+from datetime import datetime, timezone
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from llm_service import extract_requirements, resolve_llm_config
+from schemas import AnalyzeRequest, AnalyzeResponse, SampleRequest
+from verifier import verify_and_assemble
+
+load_dotenv()
+
+SAMPLES: list[SampleRequest] = [
+    SampleRequest(
+        id="vague-website",
+        label="Vague Website",
+        channel="WhatsApp",
+        summary="Ultra-short ambiguous request with zero scope boundaries",
+        text=(
+            "Hey! We need to build a modern website quickly for our new consulting firm. "
+            "Keep it clean and simple, SEO-friendly, maybe a contact form etc. "
+            "We'll share the content later. Please handle everything ASAP on a reasonable budget!"
+        ),
+    ),
+    SampleRequest(
+        id="ecommerce-redesign",
+        label="E-Commerce Redesign",
+        channel="Email",
+        summary="Mixed concrete features with missing assets and fuzzy deadline",
+        text=(
+            "Hi team, we want a redesign of our Shopify store before next week-ish.\n"
+            "Must include search, filtering, shopping cart, Razorpay checkout, and order tracking.\n"
+            "Look and feel should be premium and sleek—similar to Apple's store.\n"
+            "Our team will provide product photos later. Looking for a fast turnaround and affordable price."
+        ),
+    ),
+    SampleRequest(
+        id="saas-mvp",
+        label="SaaS MVP",
+        channel="Slack",
+        summary="Technical hints mixed with open-ended scope",
+        text=(
+            "Need a SaaS MVP built with React, FastAPI, and PostgreSQL.\n"
+            "Users should have Google login, an analytics dashboard, CSV export, and notifications.\n"
+            "Make sure it's scalable and robust with a basic billing integration (Stripe).\n"
+            "Target launch is Q1 2027. Logo and brand guidelines are TBD."
+        ),
+    ),
+    SampleRequest(
+        id="booking-app",
+        label="Mobile Booking App",
+        channel="WhatsApp",
+        summary="Cross-platform clinic booking lead with vague extras",
+        text=(
+            "Can you build an iOS and Android app for our dental clinic?\n"
+            "Patients need appointment booking, calendar sync, and WhatsApp notifications.\n"
+            "Add a few screens for doctor profiles, reviews, and things like reminders etc.\n"
+            "Budget is flexible. Need a working prototype soon—whatever works for you on design."
+        ),
+    ),
+    SampleRequest(
+        id="detailed-brief",
+        label="Detailed Brief",
+        channel="Formal RFP",
+        summary="Well-scoped request showing high Confirmed ratio",
+        text=(
+            "Project: 5-page marketing website redesign built in Next.js and Tailwind, deployed on Vercel.\n"
+            "Deliverables: Home page, About page, Pricing page, Contact page, and Blog (CMS via Sanity).\n"
+            "Features: contact form, newsletter signup, and GA4 tracking. WCAG 2.1 AA accessibility required.\n"
+            "Timeline: Draft review by 2027-01-15, final launch by 2027-02-01.\n"
+            "Budget: $4,500 fixed fee.\n"
+            "Responsibilities: Client will provide final copy, logo, and domain credentials by 2027-01-05.\n"
+            "Definition of done: Lighthouse score above 90, zero critical bugs, and UAT sign-off from marketing lead."
+        ),
+    ),
+]
+
+
+def _parse_cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "*").strip()
+    if not raw or raw == "*":
+        return ["*"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+app = FastAPI(
+    title="BriefReady API",
+    description="Stateless quote-grounded project brief review API with deterministic verification.",
+    version="1.0.0",
+)
+
+origins = _parse_cors_origins()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health_check() -> dict[str, object]:
+    provider, api_key, model, _base_url = resolve_llm_config()
+    llm_configured = bool(api_key) and provider != "deterministic"
+    mode = f"llm:{provider}/{model}" if llm_configured else "deterministic-local"
+    return {
+        "status": "ok",
+        "service": "briefready-api",
+        "version": "1.0.0",
+        "mode": mode,
+        "llm_configured": llm_configured,
+        "llm_provider": provider if llm_configured else None,
+        "llm_model": model if llm_configured else None,
+        "stateless": True,
+    }
+
+
+@app.get("/api/samples", response_model=list[SampleRequest])
+def get_samples() -> list[SampleRequest]:
+    return SAMPLES
+
+
+@app.post("/api/analyze", response_model=AnalyzeResponse)
+async def analyze_request(payload: AnalyzeRequest) -> AnalyzeResponse:
+    original_text = payload.text.strip()
+    if not original_text:
+        raise HTTPException(status_code=400, detail="Please paste a client project request before analyzing.")
+
+    raw_data, engine, fallback_reason = await extract_requirements(
+        original_text,
+        payload.project_name,
+        extraction_mode=payload.extraction_mode,
+    )
+
+    requirements, vague_terms, brief_fields, checklist, questions, stats = verify_and_assemble(
+        original_text=original_text,
+        raw_requirements=raw_data.get("requirements") or [],
+        raw_vague_terms=raw_data.get("vague_terms") or [],
+        raw_brief_fields=raw_data.get("brief_fields") or [],
+        raw_checklist=raw_data.get("checklist") or [],
+        raw_questions=raw_data.get("questions") or [],
+        simulate_hallucination_test=payload.simulate_hallucination_test,
+    )
+
+    project_title = (
+        payload.project_name.strip()
+        if payload.project_name and payload.project_name.strip()
+        else str(raw_data.get("project_title") or "Project Brief").strip()
+    )
+
+    return AnalyzeResponse(
+        request_id=f"br-{uuid.uuid4().hex[:10]}",
+        original_text=original_text,
+        project_title=project_title,
+        engine=engine,
+        llm_fallback_reason=fallback_reason,
+        analyzed_at=datetime.now(timezone.utc).isoformat(),
+        requirements=requirements,
+        vague_terms=vague_terms,
+        brief_fields=brief_fields,
+        checklist=checklist,
+        questions=questions,
+        email_subject=f"Quick questions to finalize scope — {project_title}",
+        verification_stats=stats,
+    )

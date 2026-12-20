@@ -1,0 +1,747 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  CheckSquare,
+  FileText,
+  Mail,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  ClipboardCheck,
+  WifiOff,
+} from 'lucide-react';
+import SourcePane from './components/SourcePane.jsx';
+import ReviewTabs from './components/ReviewTabs.jsx';
+import EditableBrief from './components/EditableBrief.jsx';
+import Checklist from './components/Checklist.jsx';
+import ClientQuestions from './components/ClientQuestions.jsx';
+import { FALLBACK_SAMPLES } from './data/samples.js';
+import { analyzeBrief, fetchHealth, fetchSamples } from './utils/api.js';
+import {
+  downloadTextFile,
+  formatBriefMarkdown,
+  formatChecklistMarkdown,
+  formatChecklistText,
+} from './utils/formatters.js';
+
+const STORAGE_KEY = 'briefready_workspace_v1';
+
+function loadSavedState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const initial = useState(() => loadSavedState())[0];
+
+  const [samples, setSamples] = useState(FALLBACK_SAMPLES);
+  const [backendStatus, setBackendStatus] = useState('checking'); // checking | ok | offline
+  const [llmInfo, setLlmInfo] = useState({ configured: false, provider: null, model: null });
+  const [extractionMode, setExtractionMode] = useState(initial?.extractionMode || 'auto');
+  const [inputText, setInputText] = useState(initial?.inputText || '');
+  const [projectTitle, setProjectTitle] = useState(initial?.projectTitle || '');
+  const [analysis, setAnalysis] = useState(initial?.analysis || null);
+  const [briefFields, setBriefFields] = useState(initial?.briefFields || []);
+  const [checklist, setChecklist] = useState(initial?.checklist || []);
+  const [questions, setQuestions] = useState(initial?.questions || []);
+  const [emailSubject, setEmailSubject] = useState(initial?.emailSubject || '');
+
+  const [activeTab, setActiveTab] = useState(initial?.activeTab || 'review');
+  const [viewMode, setViewMode] = useState(initial?.analysis ? 'annotated' : 'edit');
+  const [simulateHallucination, setSimulateHallucination] = useState(false);
+
+  const [activeHighlight, setActiveHighlight] = useState(null);
+  const [activeReqId, setActiveReqId] = useState(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+  const [savedAt, setSavedAt] = useState(null);
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    window.clearTimeout(window.__briefreadyToastTimer);
+    window.__briefreadyToastTimer = window.setTimeout(() => setToast(''), 2600);
+  }, []);
+
+  // Load health & canonical samples from backend (gracefully keeps fallback samples if offline)
+  useEffect(() => {
+    let active = true;
+    fetchHealth()
+      .then((data) => {
+        if (!active) return;
+        setBackendStatus('ok');
+        setLlmInfo({
+          configured: Boolean(data?.llm_configured),
+          provider: data?.llm_provider || null,
+          model: data?.llm_model || null,
+        });
+      })
+      .catch(() => {
+        if (active) setBackendStatus('offline');
+      });
+    fetchSamples()
+      .then((data) => {
+        if (active && Array.isArray(data) && data.length > 0) setSamples(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist workspace locally in browser localStorage
+  useEffect(() => {
+    try {
+      const payload = {
+        inputText,
+        projectTitle,
+        analysis,
+        briefFields,
+        checklist,
+        questions,
+        emailSubject,
+        activeTab,
+        extractionMode,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      if (analysis || inputText) setSavedAt(new Date());
+    } catch {
+      // ignore storage quota issues
+    }
+  }, [inputText, projectTitle, analysis, briefFields, checklist, questions, emailSubject, activeTab, extractionMode]);
+
+  const runAnalysis = useCallback(
+    async (overrideText, overrideSimulate) => {
+      const textToRun = (overrideText !== undefined ? overrideText : inputText).trim();
+      if (!textToRun) {
+        setError('Please paste a client project request first.');
+        return;
+      }
+      setLoading(true);
+      setError('');
+      setActiveHighlight(null);
+      setActiveReqId(null);
+
+      try {
+        const res = await analyzeBrief({
+          text: textToRun,
+          projectName: overrideText !== undefined ? '' : projectTitle,
+          simulateHallucinationTest:
+            overrideSimulate !== undefined ? overrideSimulate : simulateHallucination,
+          extractionMode,
+        });
+        setAnalysis(res);
+        setBackendStatus('ok');
+        setInputText(res.original_text);
+        setProjectTitle(res.project_title);
+        setBriefFields(res.brief_fields);
+        setChecklist(res.checklist);
+        setQuestions(res.questions);
+        setEmailSubject(res.email_subject);
+        setViewMode('annotated');
+        setActiveTab('review');
+        if (res.verification_stats.quotes_downgraded > 0) {
+          showToast(
+            `Reviewed — guardrail downgraded ${res.verification_stats.quotes_downgraded} ungrounded/vague claim(s)`,
+          );
+        } else {
+          showToast(`Reviewed — ${res.verification_stats.quotes_verified} verbatim quote(s) verified`);
+        }
+      } catch (err) {
+        setError(err.message || 'Could not reach the BriefReady API. Make sure the backend is running.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [inputText, projectTitle, simulateHallucination, extractionMode, showToast],
+  );
+
+  const handlePickSample = useCallback(
+    (sample, autoRun = false) => {
+      setInputText(sample.text);
+      setError('');
+      setActiveHighlight(null);
+      setActiveReqId(null);
+      if (autoRun) {
+        runAnalysis(sample.text, simulateHallucination);
+      } else {
+        setViewMode('edit');
+      }
+    },
+    [runAnalysis, simulateHallucination],
+  );
+
+  const handleResetWorkspace = () => {
+    setInputText('');
+    setProjectTitle('');
+    setAnalysis(null);
+    setBriefFields([]);
+    setChecklist([]);
+    setQuestions([]);
+    setEmailSubject('');
+    setActiveHighlight(null);
+    setActiveReqId(null);
+    setError('');
+    setViewMode('edit');
+    setActiveTab('review');
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    showToast('Workspace cleared');
+  };
+
+  const handleSelectQuote = useCallback((item) => {
+    if (!item?.quote_span) return;
+    setViewMode('annotated');
+    setActiveReqId(item.id || null);
+    setActiveHighlight({
+      start: item.quote_span.start,
+      end: item.quote_span.end,
+      label: item.title || item.label,
+      tooltip: item.source_quote,
+    });
+  }, []);
+
+  const handleSelectVagueTerm = useCallback(
+    (vagueId) => {
+      const vt = analysis?.vague_terms?.find((v) => v.id === vagueId);
+      if (!vt) return;
+      setViewMode('annotated');
+      setActiveHighlight({
+        start: vt.span.start,
+        end: vt.span.end,
+        label: vt.term,
+        tooltip: `${vt.reason} — Ask: ${vt.suggested_clarification}`,
+      });
+      // Focus related unclear requirement card if one mentions this term
+      const matchedReq = analysis?.requirements?.find(
+        (r) =>
+          r.status === 'unclear' &&
+          ((r.vague_terms || []).some((t) => t.toLowerCase() === vt.term.toLowerCase()) ||
+            (r.source_quote || '').toLowerCase().includes(vt.term.toLowerCase())),
+      );
+      if (matchedReq) {
+        setActiveTab('review');
+        setActiveReqId(matchedReq.id);
+      }
+    },
+    [analysis],
+  );
+
+  const handleSelectRequirementById = useCallback(
+    (reqId) => {
+      const req = analysis?.requirements?.find((r) => r.id === reqId);
+      if (!req) return;
+      setActiveTab('review');
+      setActiveReqId(req.id);
+      if (req.quote_span) {
+        setActiveHighlight({
+          start: req.quote_span.start,
+          end: req.quote_span.end,
+          label: req.title,
+          tooltip: req.source_quote,
+        });
+      }
+    },
+    [analysis],
+  );
+
+  const copyToClipboard = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`${label} copied!`);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(`${label} copied!`);
+    }
+  };
+
+  // Brief edit handlers
+  const handleUpdateField = (key, value) => {
+    setBriefFields((prev) =>
+      prev.map((f) =>
+        f.key === key
+          ? {
+              ...f,
+              value,
+              is_confirmed:
+                value.trim().toLowerCase() === 'to be confirmed'
+                  ? false
+                  : f.source_quote
+                    ? f.is_confirmed
+                    : false,
+            }
+          : f,
+      ),
+    );
+  };
+
+  const handleResetFieldTbc = (key) => {
+    setBriefFields((prev) =>
+      prev.map((f) =>
+        f.key === key ? { ...f, value: 'To be confirmed', is_confirmed: false, source_quote: null } : f,
+      ),
+    );
+  };
+
+  // Checklist handlers
+  const handleAddChecklistFromReq = (req) => {
+    const exists = checklist.some((c) => c.label.toLowerCase() === req.title.toLowerCase());
+    if (exists) {
+      showToast('Already in deliverables checklist');
+      return;
+    }
+    setChecklist((prev) => [
+      ...prev,
+      {
+        id: `chk-user-${Date.now()}`,
+        label: req.title,
+        category: req.category,
+        status: req.status === 'confirmed' && req.quote_verified ? 'confirmed' : 'tbc',
+        source_quote: req.source_quote,
+        quote_verified: req.quote_verified,
+        quote_span: req.quote_span,
+        done: false,
+      },
+    ]);
+    showToast('Added to Deliverables Checklist');
+  };
+
+  const handleAddChecklistItem = (label) => {
+    setChecklist((prev) => [
+      ...prev,
+      {
+        id: `chk-user-${Date.now()}`,
+        label,
+        category: 'deliverables',
+        status: 'tbc',
+        source_quote: null,
+        quote_verified: false,
+        quote_span: null,
+        done: false,
+      },
+    ]);
+  };
+
+  // Questions handlers
+  const handleAddQuestion = (text) => {
+    setQuestions((prev) => [
+      ...prev,
+      {
+        id: `q-user-${Date.now()}`,
+        question: text,
+        why_it_matters: 'Custom clarification added by reviewer.',
+        risk: 'medium',
+        category: 'other',
+        included: true,
+      },
+    ]);
+  };
+
+  const handleAskVagueTerm = (vt) => {
+    const prompt = vt.suggested_clarification || `Could you clarify what you mean by "${vt.term}"?`;
+    const alreadyExists = questions.some(
+      (q) =>
+        q.question.toLowerCase().includes(vt.term.toLowerCase()) ||
+        (q.why_it_matters || '').toLowerCase().includes(vt.term.toLowerCase()) ||
+        q.question.toLowerCase() === prompt.toLowerCase(),
+    );
+    if (!alreadyExists) {
+      setQuestions((prev) => [
+        ...prev,
+        {
+          id: `q-vt-${Date.now()}`,
+          question: prompt,
+          why_it_matters: `Clarifies flagged vague term "${vt.term}" — ${vt.reason}`,
+          risk: 'medium',
+          category: 'other',
+          included: true,
+        },
+      ]);
+      showToast(`Added question for "${vt.term}"`);
+    } else {
+      showToast(`Opened Questions — "${vt.term}" is already covered`);
+    }
+    setActiveTab('questions');
+  };
+
+  const tabs = [
+    {
+      id: 'review',
+      label: 'Review',
+      icon: ShieldCheck,
+      count: analysis?.requirements?.length || 0,
+    },
+    {
+      id: 'brief',
+      label: 'Draft Brief',
+      icon: FileText,
+      count: briefFields.filter((f) => f.is_confirmed).length,
+    },
+    {
+      id: 'checklist',
+      label: 'Checklist',
+      icon: CheckSquare,
+      count: checklist.length,
+    },
+    {
+      id: 'questions',
+      label: 'Questions',
+      icon: Mail,
+      count: questions.filter((q) => q.included).length,
+    },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-canvas">
+      {/* Top Studio Header */}
+      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur-md no-print">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-sm">
+              <ClipboardCheck className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-bold tracking-tight text-ink">BriefReady</h1>
+                <span className="hidden sm:inline-flex items-center rounded-full border border-line bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-medium text-zinc-600">
+                  Quote-Grounded Review
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-500 truncate">
+                Separate confirmed facts from vague wording &amp; missing decisions
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {analysis && (
+              <input
+                type="text"
+                value={projectTitle}
+                onChange={(e) => setProjectTitle(e.target.value)}
+                aria-label="Project title"
+                placeholder="Project title"
+                className="hidden md:block w-48 rounded-lg border border-line bg-[#FCFBF8] px-2.5 py-1 text-xs font-medium text-ink focus:border-zinc-400 focus:bg-white focus:outline-none"
+              />
+            )}
+
+            {backendStatus === 'offline' ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700"
+                title="Start the FastAPI backend on port 8000 or set VITE_API_URL"
+              >
+                <WifiOff className="h-3 w-3" />
+                API offline
+              </span>
+            ) : backendStatus === 'ok' ? (
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                API ready
+              </span>
+            ) : null}
+
+            {savedAt && (
+              <span className="hidden lg:inline text-[11px] text-zinc-400">
+                Saved locally
+              </span>
+            )}
+
+            {(analysis || inputText) && (
+              <button
+                type="button"
+                onClick={handleResetWorkspace}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Print-only title block */}
+      <div className="hidden print-only px-6 pt-6 pb-2 border-b border-zinc-200">
+        <h1 className="text-xl font-bold text-ink">{projectTitle || 'Draft Project Brief'}</h1>
+        <p className="text-xs text-zinc-500">Generated and quote-verified by BriefReady</p>
+      </div>
+
+      {/* Main Split-Pane Workspace */}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[44%_minmax(0,1fr)] items-start">
+          {/* Left Pane: Source Request & Highlighting */}
+          <div className="lg:sticky lg:top-[68px]">
+            <SourcePane
+              inputText={inputText}
+              onInputChange={(val) => setInputText(val)}
+              samples={samples}
+              onPickSample={(s) => handlePickSample(s, false)}
+              onAnalyze={() => runAnalysis()}
+              loading={loading}
+              error={error}
+              analysis={analysis}
+              activeHighlight={activeHighlight}
+              onSelectVagueTerm={handleSelectVagueTerm}
+              onAskVagueTerm={handleAskVagueTerm}
+              onSelectRequirementId={handleSelectRequirementById}
+              simulateHallucination={simulateHallucination}
+              onToggleSimulateHallucination={setSimulateHallucination}
+              extractionMode={extractionMode}
+              onExtractionModeChange={setExtractionMode}
+              llmInfo={llmInfo}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+            />
+          </div>
+
+          {/* Right Pane: Structured Brief Review Output */}
+          <section className="rounded-2xl border border-line bg-white shadow-card overflow-hidden">
+            {!analysis ? (
+              <div className="p-6 sm:p-8 space-y-6">
+                <div className="space-y-2 max-w-xl">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Deterministic Quote Verification
+                  </div>
+                  <h2 className="text-xl font-bold tracking-tight text-ink">
+                    Stop guessing what clients meant.
+                  </h2>
+                  <p className="text-sm leading-relaxed text-zinc-600">
+                    Paste any informal message from WhatsApp, Slack, or email on the left. BriefReady extracts stated facts, verifies every quote verbatim, flags vague wording, locks unresolved fields to <span className="font-semibold text-rose-700">To be confirmed</span>, and drafts ready-to-send client questions.
+                  </p>
+                </div>
+
+                {/* 3-State Mini Legend */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3">
+                    <p className="text-xs font-semibold text-emerald-900">Confirmed</p>
+                    <p className="mt-1 text-[11px] text-emerald-800/80">
+                      Backed by an exact verbatim quote found inside the pasted request.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-amber-200/90 bg-amber-50/40 p-3">
+                    <p className="text-xs font-semibold text-amber-900">Unclear</p>
+                    <p className="mt-1 text-[11px] text-amber-800/80">
+                      Contains ambiguous terms like &ldquo;modern&rdquo;, &ldquo;ASAP&rdquo;, &ldquo;simple&rdquo;, or &ldquo;etc.&rdquo;
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3">
+                    <p className="text-xs font-semibold text-rose-900">Missing / TBC</p>
+                    <p className="mt-1 text-[11px] text-rose-800/80">
+                      Unstated decisions or rejected claims—never silently invented.
+                    </p>
+                  </div>
+                </div>
+
+                {/* One-click try samples */}
+                <div className="space-y-2.5">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                    Try a realistic request in one click
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {samples.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => handlePickSample(s, true)}
+                        disabled={loading}
+                        className="group text-left rounded-xl border border-line bg-[#FCFBF8] p-3.5 hover:border-zinc-900 hover:bg-white transition"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-ink">{s.label}</span>
+                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                            {s.channel}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-zinc-500 line-clamp-2">{s.summary}</p>
+                        <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-700 group-hover:text-zinc-900">
+                          <Sparkles className="h-3 w-3" />
+                          Review now
+                          <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Right Pane Header & Tabs */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 bg-[#FCFCFA] no-print">
+                  <div className="flex items-center gap-1 overflow-x-auto">
+                    {tabs.map((tab) => {
+                      const Icon = tab.icon;
+                      const isActive = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                            isActive
+                              ? 'bg-zinc-900 text-white shadow-sm'
+                              : 'text-zinc-600 hover:bg-zinc-100 hover:text-ink'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          <span>{tab.label}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0 text-[10px] font-mono ${
+                              isActive ? 'bg-white/20 text-white' : 'bg-zinc-200/80 text-zinc-600'
+                            }`}
+                          >
+                            {tab.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Active Tab Content */}
+                <div className="p-4">
+                  {activeTab === 'review' && (
+                    <ReviewTabs
+                      requirements={analysis.requirements}
+                      questions={questions}
+                      stats={analysis.verification_stats}
+                      activeReqId={activeReqId}
+                      onSelectQuote={handleSelectQuote}
+                      onAddChecklistFromReq={handleAddChecklistFromReq}
+                      onOpenQuestions={() => setActiveTab('questions')}
+                    />
+                  )}
+
+                  {activeTab === 'brief' && (
+                    <EditableBrief
+                      briefFields={briefFields}
+                      onUpdateField={handleUpdateField}
+                      onResetFieldTbc={handleResetFieldTbc}
+                      onCopyBrief={() =>
+                        copyToClipboard(
+                          formatBriefMarkdown({
+                            projectTitle,
+                            originalText: analysis.original_text,
+                            briefFields,
+                            checklist,
+                            questions,
+                            stats: analysis.verification_stats,
+                          }),
+                          'Draft Brief (Markdown)',
+                        )
+                      }
+                      onDownloadBrief={() => {
+                        const md = formatBriefMarkdown({
+                          projectTitle,
+                          originalText: analysis.original_text,
+                          briefFields,
+                          checklist,
+                          questions,
+                          stats: analysis.verification_stats,
+                        });
+                        const slug = (projectTitle || 'brief')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/(^-|-$)/g, '');
+                        downloadTextFile(`${slug || 'briefready'}-brief.md`, md);
+                        showToast('Downloaded Markdown brief');
+                      }}
+                      onPrintBrief={() => window.print()}
+                    />
+                  )}
+
+                  {activeTab === 'checklist' && (
+                    <Checklist
+                      checklist={checklist}
+                      onToggleDone={(id) =>
+                        setChecklist((prev) =>
+                          prev.map((item) => (item.id === id ? { ...item, done: !item.done } : item)),
+                        )
+                      }
+                      onUpdateLabel={(id, label) =>
+                        setChecklist((prev) =>
+                          prev.map((item) => (item.id === id ? { ...item, label } : item)),
+                        )
+                      }
+                      onToggleStatus={(id) =>
+                        setChecklist((prev) =>
+                          prev.map((item) =>
+                            item.id === id
+                              ? { ...item, status: item.status === 'confirmed' ? 'tbc' : 'confirmed' }
+                              : item,
+                          ),
+                        )
+                      }
+                      onAddItem={handleAddChecklistItem}
+                      onRemoveItem={(id) => setChecklist((prev) => prev.filter((item) => item.id !== id))}
+                      onCopyChecklist={() =>
+                        copyToClipboard(formatChecklistText(projectTitle, checklist), 'Checklist')
+                      }
+                      onCopyChecklistMarkdown={() =>
+                        copyToClipboard(
+                          formatChecklistMarkdown(projectTitle, checklist),
+                          'Checklist (Markdown)',
+                        )
+                      }
+                      onSelectQuote={handleSelectQuote}
+                    />
+                  )}
+
+                  {activeTab === 'questions' && (
+                    <ClientQuestions
+                      questions={questions}
+                      emailSubject={emailSubject}
+                      projectTitle={projectTitle}
+                      onSubjectChange={setEmailSubject}
+                      onToggleInclude={(id) =>
+                        setQuestions((prev) =>
+                          prev.map((q) => (q.id === id ? { ...q, included: !q.included } : q)),
+                        )
+                      }
+                      onUpdateQuestion={(id, text) =>
+                        setQuestions((prev) =>
+                          prev.map((q) => (q.id === id ? { ...q, question: text } : q)),
+                        )
+                      }
+                      onAddQuestion={handleAddQuestion}
+                      onRemoveQuestion={(id) => setQuestions((prev) => prev.filter((q) => q.id !== id))}
+                      onCopyEmail={(emailText) => copyToClipboard(emailText, 'Client email')}
+                    />
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-line/70 bg-white/60 py-3 px-6 text-center text-[11px] text-zinc-500 no-print">
+        BriefReady · Built by <span className="font-semibold text-zinc-700">BHARATH BUILDS</span> for CodeWarriors India 2026 (Round 2) · Stateless processing, edits saved only in your browser
+      </footer>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-xs font-medium text-white shadow-elevated no-print">
+          <Check className="h-3.5 w-3.5 text-emerald-400" />
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
