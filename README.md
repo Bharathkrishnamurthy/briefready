@@ -1,8 +1,15 @@
 # BriefReady — Quote-Grounded Project Brief Review
 
-> **Team:** BHARATH BUILDS · **Event:** CodeWarriors India 2026 (Round 2 — The Build)
+![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat-square&logo=vercel)
+![Backend API](https://img.shields.io/badge/API-FastAPI_on_Render-009688?style=flat-square&logo=fastapi)
+![AI Engine](https://img.shields.io/badge/LLM-Gemini_3.5_Flash_Lite_%2B_Fallback-4285F4?style=flat-square&logo=google)
+![Tests](https://img.shields.io/badge/Tests-20%2F20_Passing-10B981?style=flat-square&logo=pytest)
+
+> **Team:** BHARATH BUILDS (Solo Developer) · **Event:** CodeWarriors India 2026 (Round 2 — The Build)
 >
 > Separate **Confirmed** client requirements from **Unclear** wording and **Missing** decisions—without inventing assumptions.
+
+![BriefReady Live Production Screenshot](docs/assets/briefready-live-review.png)
 
 BriefReady is a zero-integration, stateless web application that turns a single pasted project request (from WhatsApp, Slack, or email) into a quote-verified brief review, an inline-editable draft brief with `To be confirmed` locks, a deliverables checklist, and a copy-ready clarification email for the client.
 
@@ -32,7 +39,10 @@ BriefReady is a zero-integration, stateless web application that turns a single 
 8. **Risk-Ranked Client Questions & Copyable Email** — Sorts open questions by risk (`HIGH` → `MEDIUM` → `LOW`), lets users edit wording, edit the email subject, toggle inclusion, add custom questions, preview the exact email, and copy in one click.
 9. **5 Curated One-Click Sample Requests** — Includes a vague WhatsApp website lead, an e-commerce redesign email, a SaaS MVP Slack note, a mobile booking app message, and a well-scoped RFP brief for contrast.
 10. **Local Browser Persistence (`localStorage`)** — Preserves the pasted request, analysis, and all user edits across page refreshes without storing client data on the server.
-11. **Automated Guardrail Test Suite (`backend/test_samples.py`)** — Pytest suite confirming zero ungrounded `Confirmed` quotes across all samples, hallucination rejection, vague-deadline downgrades, whitespace-normalized slice accuracy, and API validation.
+11. **Automated Guardrail Test Suite (`backend/test_samples.py`)** — 20 isolated pytest checks confirming zero ungrounded `Confirmed` quotes across all samples, hallucination/prompt-injection rejection, contradictory requirements, stacked vague terms, smart-quote normalization, mocked LLM timeout retry-once backoff, and per-IP rate limiting.
+12. **Safe-to-Quote Verdict & Side-by-Side Guardrail Diff Demo** — Deterministic readiness banner (`Not ready to quote` / `Almost ready` / `Ready to scope & quote`) with quick `Copy Email` CTA, plus a 1-click **`Try Guardrail Demo`** button rendering a visual **Before (Unguarded AI) → After (BriefReady Verifier)** diff card.
+13. **Live Inline `Resolve` on `Missing` / `Unclear` Cards** — Record client answers during a call directly on any open card to flip it to `Confirmed`, watch `clear scope %` climb live, auto-exclude the resolved question from outgoing emails, and sync into `Draft Brief` (with 1-click `Undo`).
+14. **Local `Recent Briefs` History Drawer** — Stores up to 8 recent reviews strictly in browser `localStorage` (zero backend DB) so users and judges can jump between briefs (e.g., `29%` vague vs `100%` detailed) in one click.
 
 ---
 
