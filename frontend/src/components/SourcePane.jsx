@@ -336,11 +336,11 @@ export default function SourcePane({
               onChange={(e) => onInputChange(e.target.value)}
               placeholder="Paste a raw client message from WhatsApp, Slack, or email...&#10;&#10;Example: “Hey, we need a modern website quickly for our startup. Keep it simple and SEO-friendly, maybe a contact form etc. We'll send copy later.”"
               className="w-full flex-1 min-h-[220px] resize-y rounded-xl border border-line bg-[#FCFBF8] p-3.5 text-[14px] leading-relaxed text-ink placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900/5 transition"
-              maxLength={20000}
+              maxLength={12000}
             />
             <div className="flex items-center justify-between text-[11px] text-zinc-500">
               <span>Zero-integration · Stateless (never stored on server)</span>
-              <span className="font-mono">{inputText.length.toLocaleString()} / 20,000</span>
+              <span className="font-mono">{inputText.length.toLocaleString()} / 12,000</span>
             </div>
           </div>
         )}

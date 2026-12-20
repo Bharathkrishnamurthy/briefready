@@ -33,6 +33,7 @@ class RequirementItem(BaseModel):
     source_quote: str | None = None
     quote_verified: bool = False
     quote_span: TextSpan | None = None
+    quote_indices: list[int] | None = None
     verification_note: str | None = None
     vague_terms: list[str] = Field(default_factory=list)
 
@@ -42,6 +43,7 @@ class VagueTermFlag(BaseModel):
     term: str
     context_quote: str
     span: TextSpan
+    span_indices: list[int] | None = None
     reason: str
     suggested_clarification: str
     source: Literal["lexicon", "llm", "both"] = "lexicon"
@@ -55,6 +57,7 @@ class ChecklistItem(BaseModel):
     source_quote: str | None = None
     quote_verified: bool = False
     quote_span: TextSpan | None = None
+    quote_indices: list[int] | None = None
     done: bool = False
 
 
@@ -96,7 +99,7 @@ class SampleRequest(BaseModel):
 
 
 class AnalyzeRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=20000)
+    text: str = Field(..., min_length=1, max_length=12000)
     project_name: str | None = Field(default=None, max_length=120)
     simulate_hallucination_test: bool = False
     extraction_mode: Literal["auto", "llm", "deterministic"] = "auto"

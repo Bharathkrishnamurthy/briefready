@@ -90,11 +90,76 @@ def _strip_outer_quotes(s: str) -> str:
     return cleaned
 
 
-def find_verbatim_span(original_text: str, quote: str | None) -> tuple[str | None, TextSpan | None, str]:
+_CHAR_NORM_MAP = {
+    "\u201c": '"',
+    "\u201d": '"',
+    "\u201e": '"',
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201a": "'",
+    "\u2013": "-",
+    "\u2014": "-",
+    "\u00a0": " ",
+}
+
+
+def _normalize_with_map(text: str) -> tuple[str, list[int]]:
+    """
+    Normalizes smart quotes, en/em dashes, non-breaking spaces, case, and collapses
+    whitespace runs into a single space while tracking each normalized character's
+    exact starting index in the original string.
+    """
+    out_chars: list[str] = []
+    index_map: list[int] = []
+    prev_space = False
+    for i, ch in enumerate(text):
+        mapped = _CHAR_NORM_MAP.get(ch, ch)
+        if mapped.isspace():
+            if prev_space:
+                continue
+            out_chars.append(" ")
+            index_map.append(i)
+            prev_space = True
+        else:
+            out_chars.append(mapped.lower())
+            index_map.append(i)
+            prev_space = False
+    return "".join(out_chars), index_map
+
+
+def _normalize_quote_for_search(text: str) -> str:
+    norm, _ = _normalize_with_map(text)
+    return norm.strip()
+
+
+def _find_all_occurrences(haystack: str, needle: str) -> list[int]:
+    positions: list[int] = []
+    start = 0
+    while True:
+        idx = haystack.find(needle, start)
+        if idx == -1:
+            break
+        positions.append(idx)
+        start = idx + 1
+    return positions
+
+
+def find_verbatim_span(
+    original_text: str,
+    quote: str | None,
+    used_spans: set[tuple[int, int]] | None = None,
+) -> tuple[str | None, TextSpan | None, str]:
     """
     Strictly verifies whether `quote` appears verbatim in `original_text`.
+    Handles exact match, case-insensitive match, whitespace/smart-quote/dash normalization,
+    and minor boundary punctuation differences while ALWAYS returning the exact original
+    substring slice and exact character offsets.
+
+    When `used_spans` is provided, prefers an unused occurrence when identical phrases
+    appear multiple times in the source text.
+
     Returns: (matched_original_substring, TextSpan, match_mode)
-    match_mode is one of: "exact", "case_exact", "whitespace_normalized", "none"
+    match_mode: "exact" | "case_exact" | "whitespace_normalized" | "normalized" | "none"
     """
     if not quote or not original_text:
         return None, None, "none"
@@ -103,28 +168,66 @@ def find_verbatim_span(original_text: str, quote: str | None) -> tuple[str | Non
     if len(candidate) < 2:
         return None, None, "none"
 
+    def _pick_span(candidates: list[tuple[int, int]]) -> tuple[int, int] | None:
+        if not candidates:
+            return None
+        if used_spans:
+            for s, e in candidates:
+                if (s, e) not in used_spans:
+                    return (s, e)
+        return candidates[0]
+
     # 1. Strict case-sensitive substring match
-    idx = original_text.find(candidate)
-    if idx != -1:
-        end = idx + len(candidate)
-        return original_text[idx:end], TextSpan(start=idx, end=end), "exact"
+    exact_hits = [(idx, idx + len(candidate)) for idx in _find_all_occurrences(original_text, candidate)]
+    chosen = _pick_span(exact_hits)
+    if chosen:
+        s, e = chosen
+        return original_text[s:e], TextSpan(start=s, end=e), "exact"
 
     # 2. Case-insensitive exact substring match (still returns exact original slice)
     lower_orig = original_text.lower()
     lower_cand = candidate.lower()
-    idx = lower_orig.find(lower_cand)
-    if idx != -1:
-        end = idx + len(candidate)
-        return original_text[idx:end], TextSpan(start=idx, end=end), "case_exact"
+    ci_hits = [(idx, idx + len(candidate)) for idx in _find_all_occurrences(lower_orig, lower_cand)]
+    chosen = _pick_span(ci_hits)
+    if chosen:
+        s, e = chosen
+        return original_text[s:e], TextSpan(start=s, end=e), "case_exact"
 
-    # 3. Whitespace-normalized match mapped back to the exact original character slice
+    # 3. Whitespace-only normalized regex match mapped back to exact original indices
     tokens = candidate.split()
     if len(tokens) >= 2:
         pattern = r"\s+".join(re.escape(tok) for tok in tokens)
-        m = re.search(pattern, original_text, flags=re.IGNORECASE)
-        if m:
-            start, end = m.span()
-            return original_text[start:end], TextSpan(start=start, end=end), "whitespace_normalized"
+        ws_hits = [m.span() for m in re.finditer(pattern, original_text, flags=re.IGNORECASE)]
+        chosen = _pick_span(ws_hits)
+        if chosen:
+            s, e = chosen
+            return original_text[s:e], TextSpan(start=s, end=e), "whitespace_normalized"
+
+    # 4. Smart-quote, dash, whitespace, and minor boundary-punctuation normalized match
+    norm_orig, idx_map = _normalize_with_map(original_text)
+    norm_cand = _normalize_quote_for_search(candidate)
+    variants = [norm_cand]
+    stripped_punct = norm_cand.strip(".,;:!?")
+    if stripped_punct and len(stripped_punct) >= 2 and stripped_punct != norm_cand:
+        variants.append(stripped_punct)
+
+    for variant in variants:
+        if not variant:
+            continue
+        raw_positions = _find_all_occurrences(norm_orig, variant)
+        mapped_hits: list[tuple[int, int]] = []
+        for pos in raw_positions:
+            end_pos = pos + len(variant) - 1
+            if pos < len(idx_map) and end_pos < len(idx_map):
+                orig_start = idx_map[pos]
+                orig_end = idx_map[end_pos] + 1
+                # Guard against collapsing wildly different lengths
+                if orig_end > orig_start:
+                    mapped_hits.append((orig_start, orig_end))
+        chosen = _pick_span(mapped_hits)
+        if chosen:
+            s, e = chosen
+            return original_text[s:e], TextSpan(start=s, end=e), "normalized"
 
     return None, None, "none"
 
@@ -167,6 +270,7 @@ def scan_vague_terms(original_text: str, llm_vague_terms: list[dict[str, Any]] |
                     term=matched_text,
                     context_quote=_extract_context_quote(original_text, span.start, span.end),
                     span=span,
+                    span_indices=[span.start, span.end],
                     reason=reason,
                     suggested_clarification=clarification,
                     source="lexicon",
@@ -198,6 +302,7 @@ def scan_vague_terms(original_text: str, llm_vague_terms: list[dict[str, Any]] |
                     term=exact_term,
                     context_quote=_extract_context_quote(original_text, span.start, span.end),
                     span=span,
+                    span_indices=[span.start, span.end],
                     reason=(item.get("reason") or "Ambiguous wording that needs a concrete definition.").strip(),
                     suggested_clarification=(
                         item.get("suggested_clarification")
@@ -266,6 +371,7 @@ def verify_and_assemble(
     vague_flags = scan_vague_terms(original_text, raw_vague_terms)
 
     verified_requirements: list[RequirementItem] = []
+    used_req_spans: set[tuple[int, int]] = set()
     quotes_checked = 0
     quotes_verified = 0
     quotes_downgraded = 0
@@ -314,7 +420,7 @@ def verify_and_assemble(
 
         # Must verify quote verbatim for confirmed or unclear claims
         quotes_checked += 1
-        matched_quote, span, mode = find_verbatim_span(original_text, raw_quote)
+        matched_quote, span, mode = find_verbatim_span(original_text, raw_quote, used_spans=used_req_spans)
 
         if mode == "none" or matched_quote is None or span is None:
             quotes_downgraded += 1
@@ -343,6 +449,7 @@ def verify_and_assemble(
             continue
 
         quotes_verified += 1
+        used_req_spans.add((span.start, span.end))
         blocking_terms = _blocking_vague_terms_in_quote(matched_quote)
         merged_vague = list(dict.fromkeys([*item_vague_terms, *blocking_terms]))
 
@@ -353,6 +460,8 @@ def verify_and_assemble(
             if mode == "exact"
             else "Verified exact slice after whitespace normalization."
             if mode == "whitespace_normalized"
+            else "Verified exact slice after smart-quote/punctuation normalization."
+            if mode == "normalized"
             else "Verified verbatim (case-insensitive match)."
         )
 
@@ -391,6 +500,7 @@ def verify_and_assemble(
                 source_quote=matched_quote,
                 quote_verified=True,
                 quote_span=span,
+                quote_indices=[span.start, span.end],
                 verification_note=note,
                 vague_terms=merged_vague,
             )
@@ -502,6 +612,7 @@ def verify_and_assemble(
                         source_quote=matched_q,
                         quote_verified=True,
                         quote_span=span,
+                        quote_indices=[span.start, span.end],
                         done=False,
                     )
                 )
@@ -515,6 +626,7 @@ def verify_and_assemble(
                         source_quote=matched_q,
                         quote_verified=True,
                         quote_span=span,
+                        quote_indices=[span.start, span.end],
                         done=False,
                     )
                 )
@@ -528,6 +640,7 @@ def verify_and_assemble(
                     source_quote=matched_q if mode != "none" else None,
                     quote_verified=mode != "none",
                     quote_span=span if mode != "none" else None,
+                    quote_indices=[span.start, span.end] if (mode != "none" and span) else None,
                     done=False,
                 )
             )

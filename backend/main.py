@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import os
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from llm_service import extract_requirements, resolve_llm_config
@@ -125,8 +127,45 @@ def get_samples() -> list[SampleRequest]:
     return SAMPLES
 
 
+# Lightweight in-memory sliding-window per-IP rate limiter for POST /api/analyze
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+RATE_WINDOW_SECONDS = 60.0
+
+
+def reset_rate_limits() -> None:
+    """Clears in-memory rate-limit buckets (used by automated tests)."""
+    _RATE_BUCKETS.clear()
+
+
+def _enforce_rate_limit(request: Request) -> None:
+    try:
+        limit = int(os.getenv("RATE_LIMIT_PER_MINUTE", "20"))
+    except ValueError:
+        limit = 20
+    if limit <= 0:
+        return
+
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    now = time.monotonic()
+    bucket = _RATE_BUCKETS[client_ip]
+
+    while bucket and (now - bucket[0]) > RATE_WINDOW_SECONDS:
+        bucket.popleft()
+
+    if len(bucket) >= limit:
+        retry_after = max(1, int(RATE_WINDOW_SECONDS - (now - bucket[0])))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded ({limit} reviews/minute). Please retry in {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    bucket.append(now)
+
+
 @app.post("/api/analyze", response_model=AnalyzeResponse)
-async def analyze_request(payload: AnalyzeRequest) -> AnalyzeResponse:
+async def analyze_request(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
+    _enforce_rate_limit(request)
     original_text = payload.text.strip()
     if not original_text:
         raise HTTPException(status_code=400, detail="Please paste a client project request before analyzing.")
