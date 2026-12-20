@@ -215,7 +215,8 @@ export default function SourcePane({
             key={s.id}
             type="button"
             onClick={() => onPickSample(s)}
-            className="shrink-0 rounded-full border border-line bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white transition"
+            aria-label={`Load ${s.label} sample request`}
+            className="shrink-0 rounded-full border border-line bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition"
             title={`${s.channel}: ${s.summary}`}
           >
             {s.label}
@@ -335,12 +336,19 @@ export default function SourcePane({
               id="client-request-input"
               value={inputText}
               onChange={(e) => onInputChange(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && inputText.trim() && !loading) {
+                  e.preventDefault();
+                  onAnalyze();
+                }
+              }}
+              aria-label="Paste client project request"
               placeholder="Paste a raw client message from WhatsApp, Slack, or email...&#10;&#10;Example: “Hey, we need a modern website quickly for our startup. Keep it simple and SEO-friendly, maybe a contact form etc. We'll send copy later.”"
-              className="w-full flex-1 min-h-[220px] resize-y rounded-xl border border-line bg-[#FCFBF8] p-3.5 text-[14px] leading-relaxed text-ink placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900/5 transition"
+              className="w-full flex-1 min-h-[220px] resize-y rounded-xl border border-line bg-[#FCFBF8] p-3.5 text-[14px] leading-relaxed text-ink placeholder:text-zinc-400 focus:border-zinc-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900/10 transition"
               maxLength={12000}
             />
-            <div className="flex items-center justify-between text-[11px] text-zinc-500">
-              <span>Zero-integration · Stateless (never stored on server)</span>
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-zinc-500">
+              <span>Zero-integration · Tip: press <kbd className="rounded border border-zinc-300 bg-white px-1 py-0.5 font-mono text-[10px]">Ctrl/⌘+↵</kbd> to review</span>
               <span className="font-mono">{inputText.length.toLocaleString()} / 12,000</span>
             </div>
           </div>

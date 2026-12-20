@@ -14,18 +14,19 @@ export default function EditableBrief({
   onUpdateField,
   onResetFieldTbc,
   onCopyBrief,
+  onCopyBriefPlainText,
   onDownloadBrief,
   onPrintBrief,
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copiedMode, setCopiedMode] = useState(null); // 'md' | 'txt' | null
   const confirmedCount = briefFields.filter((f) => f.is_confirmed).length;
   const tbcCount = briefFields.length - confirmedCount;
 
-  const handleCopy = () => {
-    onCopyBrief();
-    setCopied(true);
+  const triggerCopy = (mode, fn) => {
+    fn();
+    setCopiedMode(mode);
     window.clearTimeout(window.__briefCopyTimer);
-    window.__briefCopyTimer = window.setTimeout(() => setCopied(false), 2000);
+    window.__briefCopyTimer = window.setTimeout(() => setCopiedMode(null), 2000);
   };
 
   return (
@@ -39,14 +40,39 @@ export default function EditableBrief({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {onCopyBriefPlainText && (
+            <button
+              type="button"
+              onClick={() => triggerCopy('txt', onCopyBriefPlainText)}
+              aria-label="Copy draft brief as plain text"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition ${
+                copiedMode === 'txt'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                  : 'border-line bg-white text-zinc-700 hover:border-zinc-400'
+              }`}
+            >
+              {copiedMode === 'txt' ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Plain Text
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
-            onClick={handleCopy}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white transition ${
-              copied ? 'bg-emerald-600 hover:bg-emerald-600' : 'bg-zinc-900 hover:bg-zinc-800'
+            onClick={() => triggerCopy('md', onCopyBrief)}
+            aria-label="Copy draft brief as Markdown"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition ${
+              copiedMode === 'md' ? 'bg-emerald-600 hover:bg-emerald-600' : 'bg-zinc-900 hover:bg-zinc-800'
             }`}
           >
-            {copied ? (
+            {copiedMode === 'md' ? (
               <>
                 <Check className="h-3.5 w-3.5" />
                 Copied!
@@ -61,7 +87,8 @@ export default function EditableBrief({
           <button
             type="button"
             onClick={onDownloadBrief}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 transition"
+            aria-label="Download draft brief as Markdown file"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition"
           >
             <Download className="h-3.5 w-3.5" />
             .md
@@ -69,10 +96,11 @@ export default function EditableBrief({
           <button
             type="button"
             onClick={onPrintBrief}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 transition"
+            aria-label="Download or print draft brief as PDF"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition"
           >
             <Printer className="h-3.5 w-3.5" />
-            PDF
+            Print / PDF
           </button>
         </div>
       </div>

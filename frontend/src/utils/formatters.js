@@ -9,6 +9,28 @@ export const CATEGORY_LABELS = {
   other: 'General',
 };
 
+function briefFieldStatusTag(field) {
+  if (field.is_confirmed) return 'Confirmed';
+  const val = (field.value || '').trim().toLowerCase();
+  if (!val || val === 'to be confirmed') return 'To be confirmed';
+  return 'Edited by you';
+}
+
+function formatChecklistLabelWithStatus(item, style = 'bracket') {
+  const label = (item.label || '').trim();
+  const hasTbcAlready = /\(to be confirmed\)\s*$/i.test(label);
+  if (item.status === 'confirmed') {
+    const clean = label.replace(/\s*\(to be confirmed\)\s*$/i, '').trim();
+    if (style === 'md') return `${clean} (**Confirmed**)`;
+    if (style === 'paren') return `${clean} (Confirmed)`;
+    return `${clean} [Confirmed]`;
+  }
+  if (hasTbcAlready) return label;
+  if (style === 'md') return `${label} (_To be confirmed_)`;
+  if (style === 'paren') return `${label} (To be confirmed)`;
+  return `${label} [To be confirmed]`;
+}
+
 export function formatBriefMarkdown({ projectTitle, originalText, briefFields, checklist, questions, stats }) {
   const lines = [];
   lines.push(`# Draft Project Brief: ${projectTitle || 'Untitled Project'}`);
@@ -22,7 +44,7 @@ export function formatBriefMarkdown({ projectTitle, originalText, briefFields, c
   lines.push('## Brief Details');
   lines.push('');
   for (const field of briefFields) {
-    const statusTag = field.is_confirmed ? 'Confirmed' : 'To be confirmed';
+    const statusTag = briefFieldStatusTag(field);
     lines.push(`### ${field.label} (${statusTag})`);
     lines.push(field.value || 'To be confirmed');
     if (field.source_quote) {
@@ -35,8 +57,7 @@ export function formatBriefMarkdown({ projectTitle, originalText, briefFields, c
   lines.push('');
   for (const item of checklist) {
     const box = item.done ? 'x' : ' ';
-    const tag = item.status === 'confirmed' ? '[Confirmed]' : '[To be confirmed]';
-    lines.push(`- [${box}] ${item.label} ${tag}`);
+    lines.push(`- [${box}] ${formatChecklistLabelWithStatus(item, 'bracket')}`);
   }
   lines.push('');
 
@@ -58,12 +79,53 @@ export function formatBriefMarkdown({ projectTitle, originalText, briefFields, c
   return lines.join('\n');
 }
 
+export function formatBriefPlainText({ projectTitle, originalText, briefFields, checklist, questions, stats }) {
+  const lines = [];
+  lines.push(`DRAFT PROJECT BRIEF: ${projectTitle || 'Untitled Project'}`);
+  lines.push('='.repeat(52));
+  if (stats) {
+    lines.push(
+      `Verified with BriefReady: ${stats.confirmed_count} Confirmed | ${stats.unclear_count} Unclear | ${stats.missing_count} Missing | ${stats.quotes_verified}/${stats.quotes_checked} quotes verified`,
+    );
+  }
+  lines.push('');
+  lines.push('BRIEF DETAILS');
+  lines.push('-'.repeat(24));
+  for (const field of briefFields) {
+    const tag = briefFieldStatusTag(field);
+    lines.push(`${field.label} [${tag}]: ${field.value || 'To be confirmed'}`);
+    if (field.source_quote) {
+      lines.push(`  Source quote: "${field.source_quote}"`);
+    }
+  }
+  lines.push('');
+  lines.push('DELIVERABLES CHECKLIST');
+  lines.push('-'.repeat(24));
+  for (const item of checklist) {
+    const box = item.done ? '[x]' : '[ ]';
+    lines.push(`${box} ${formatChecklistLabelWithStatus(item, 'paren')}`);
+  }
+  const includedQuestions = questions.filter((q) => q.included);
+  if (includedQuestions.length > 0) {
+    lines.push('');
+    lines.push('OPEN QUESTIONS FOR CLIENT');
+    lines.push('-'.repeat(24));
+    includedQuestions.forEach((q, idx) => {
+      lines.push(`${idx + 1}. [${q.risk.toUpperCase()}] ${q.question}`);
+    });
+  }
+  lines.push('');
+  lines.push('ORIGINAL CLIENT REQUEST (VERBATIM)');
+  lines.push('-'.repeat(24));
+  lines.push(originalText || '');
+  return lines.join('\n');
+}
+
 export function formatChecklistText(projectTitle, checklist) {
   const lines = [`Deliverables Checklist — ${projectTitle || 'Untitled Project'}`, ''];
   checklist.forEach((item) => {
     const mark = item.done ? '[x]' : '[ ]';
-    const tag = item.status === 'confirmed' ? 'Confirmed' : 'To be confirmed';
-    lines.push(`${mark} ${item.label} (${tag})`);
+    lines.push(`${mark} ${formatChecklistLabelWithStatus(item, 'paren')}`);
   });
   return lines.join('\n');
 }
@@ -72,8 +134,7 @@ export function formatChecklistMarkdown(projectTitle, checklist) {
   const lines = [`## Deliverables Checklist — ${projectTitle || 'Untitled Project'}`, ''];
   checklist.forEach((item) => {
     const mark = item.done ? 'x' : ' ';
-    const tag = item.status === 'confirmed' ? '**Confirmed**' : '_To be confirmed_';
-    lines.push(`- [${mark}] ${item.label} (${tag})`);
+    lines.push(`- [${mark}] ${formatChecklistLabelWithStatus(item, 'md')}`);
   });
   return lines.join('\n');
 }
