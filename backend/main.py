@@ -82,11 +82,14 @@ SAMPLES: list[SampleRequest] = [
 ]
 
 
+APP_START_TIME = time.monotonic()
+
+
 def _parse_cors_origins() -> list[str]:
-    raw = os.getenv("CORS_ORIGINS", "*").strip()
-    if not raw or raw == "*":
+    raw = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").strip()
+    if raw == "*":
         return ["*"]
-    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
 
 
 app = FastAPI(
@@ -96,16 +99,18 @@ app = FastAPI(
 )
 
 origins = _parse_cors_origins()
+origin_regex = os.getenv("CORS_ORIGIN_REGEX", "").strip() or None
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=origins != ["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origin_regex=origin_regex,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS", "HEAD"],
+    allow_headers=["Content-Type"],
 )
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health_check() -> dict[str, object]:
     provider, api_key, model, _base_url = resolve_llm_config()
     llm_configured = bool(api_key) and provider != "deterministic"
@@ -118,6 +123,8 @@ def health_check() -> dict[str, object]:
         "llm_configured": llm_configured,
         "llm_provider": provider if llm_configured else None,
         "llm_model": model if llm_configured else None,
+        "uptime_seconds": round(time.monotonic() - APP_START_TIME, 1),
+        "rate_limit_per_minute": int(os.getenv("RATE_LIMIT_PER_MINUTE", "20")),
         "stateless": True,
     }
 

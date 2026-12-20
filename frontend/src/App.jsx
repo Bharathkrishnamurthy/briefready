@@ -41,9 +41,10 @@ export default function App() {
   const initial = useState(() => loadSavedState())[0];
 
   const [samples, setSamples] = useState(FALLBACK_SAMPLES);
-  const [backendStatus, setBackendStatus] = useState('checking'); // checking | ok | offline
+  const [backendStatus, setBackendStatus] = useState('checking'); // checking | waking | ok | offline
   const [llmInfo, setLlmInfo] = useState({ configured: false, provider: null, model: null });
   const [extractionMode, setExtractionMode] = useState(initial?.extractionMode || 'auto');
+  const [isSlowAnalyze, setIsSlowAnalyze] = useState(false);
   const [inputText, setInputText] = useState(initial?.inputText || '');
   const [projectTitle, setProjectTitle] = useState(initial?.projectTitle || '');
   const [analysis, setAnalysis] = useState(initial?.analysis || null);
@@ -70,29 +71,55 @@ export default function App() {
     window.__briefreadyToastTimer = window.setTimeout(() => setToast(''), 2600);
   }, []);
 
-  // Load health & canonical samples from backend (gracefully keeps fallback samples if offline)
+  // Load health & canonical samples with cold-start detection (>3s => "Waking up API server...")
   useEffect(() => {
     let active = true;
-    fetchHealth()
-      .then((data) => {
-        if (!active) return;
-        setBackendStatus('ok');
-        setLlmInfo({
-          configured: Boolean(data?.llm_configured),
-          provider: data?.llm_provider || null,
-          model: data?.llm_model || null,
+    let wakeTimer = null;
+    let retryTimer = null;
+    let attempt = 0;
+    const maxAttempts = 8; // retries gracefully during free-tier Render cold starts (~50s)
+
+    const pingHealth = () => {
+      if (!active) return;
+      wakeTimer = window.setTimeout(() => {
+        if (active) setBackendStatus((prev) => (prev === 'ok' ? prev : 'waking'));
+      }, 3000);
+
+      fetchHealth()
+        .then((data) => {
+          if (!active) return;
+          window.clearTimeout(wakeTimer);
+          setBackendStatus('ok');
+          setLlmInfo({
+            configured: Boolean(data?.llm_configured),
+            provider: data?.llm_provider || null,
+            model: data?.llm_model || null,
+          });
+          fetchSamples()
+            .then((samplesData) => {
+              if (active && Array.isArray(samplesData) && samplesData.length > 0) setSamples(samplesData);
+            })
+            .catch(() => {});
+        })
+        .catch(() => {
+          if (!active) return;
+          window.clearTimeout(wakeTimer);
+          attempt += 1;
+          if (attempt < maxAttempts) {
+            setBackendStatus('waking');
+            retryTimer = window.setTimeout(pingHealth, 5000);
+          } else {
+            setBackendStatus('offline');
+          }
         });
-      })
-      .catch(() => {
-        if (active) setBackendStatus('offline');
-      });
-    fetchSamples()
-      .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) setSamples(data);
-      })
-      .catch(() => {});
+    };
+
+    pingHealth();
+
     return () => {
       active = false;
+      window.clearTimeout(wakeTimer);
+      window.clearTimeout(retryTimer);
     };
   }, []);
 
@@ -125,9 +152,14 @@ export default function App() {
         return;
       }
       setLoading(true);
+      setIsSlowAnalyze(false);
       setError('');
       setActiveHighlight(null);
       setActiveReqId(null);
+
+      const slowTimer = window.setTimeout(() => {
+        setIsSlowAnalyze(true);
+      }, 3000);
 
       try {
         const res = await analyzeBrief({
@@ -157,6 +189,8 @@ export default function App() {
       } catch (err) {
         setError(err.message || 'Could not reach the BriefReady API. Make sure the backend is running.');
       } finally {
+        window.clearTimeout(slowTimer);
+        setIsSlowAnalyze(false);
         setLoading(false);
       }
     },
@@ -440,7 +474,15 @@ export default function App() {
               />
             )}
 
-            {backendStatus === 'offline' ? (
+            {backendStatus === 'waking' ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800"
+                title="Free-tier hosting can take ~30–50 seconds to wake up after inactivity. Retrying automatically..."
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                Waking up API server...
+              </span>
+            ) : backendStatus === 'offline' ? (
               <span
                 className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700"
                 title="Start the FastAPI backend on port 8000 or set VITE_API_URL"
@@ -493,6 +535,7 @@ export default function App() {
               onPickSample={(s) => handlePickSample(s, false)}
               onAnalyze={() => runAnalysis()}
               loading={loading}
+              isSlowAnalyze={isSlowAnalyze}
               error={error}
               analysis={analysis}
               activeHighlight={activeHighlight}

@@ -123,6 +123,7 @@ export default function SourcePane({
   onPickSample,
   onAnalyze,
   loading,
+  isSlowAnalyze,
   error,
   analysis,
   activeHighlight,
@@ -421,7 +422,7 @@ export default function SourcePane({
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Verifying quotes...
+                  {isSlowAnalyze ? 'Waking server & verifying...' : 'Verifying quotes...'}
                 </>
               ) : (
                 <>
@@ -431,6 +432,11 @@ export default function SourcePane({
               )}
             </button>
           </div>
+          {loading && isSlowAnalyze && (
+            <p className="text-[11px] text-amber-700 text-right">
+              Free-tier hosting can take ~30–50s to wake up on the first request. Hang tight!
+            </p>
+          )}
         </div>
       </div>
 
