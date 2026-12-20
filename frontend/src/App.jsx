@@ -24,6 +24,7 @@ import {
   formatBriefPlainText,
   formatChecklistMarkdown,
   formatChecklistText,
+  formatClientEmail,
 } from './utils/formatters.js';
 
 const STORAGE_KEY = 'briefready_workspace_v1';
@@ -578,6 +579,10 @@ export default function App() {
               onSelectRequirementId={handleSelectRequirementById}
               simulateHallucination={simulateHallucination}
               onToggleSimulateHallucination={setSimulateHallucination}
+              onRunGuardrailDemo={() => {
+                setSimulateHallucination(true);
+                runAnalysis(inputText, true);
+              }}
               extractionMode={extractionMode}
               onExtractionModeChange={setExtractionMode}
               llmInfo={llmInfo}
@@ -739,6 +744,12 @@ export default function App() {
                       onSelectQuote={handleSelectQuote}
                       onAddChecklistFromReq={handleAddChecklistFromReq}
                       onOpenQuestions={() => setActiveTab('questions')}
+                      onQuickCopyEmail={() =>
+                        copyToClipboard(
+                          formatClientEmail({ subject: emailSubject, projectTitle, questions }),
+                          'Client email',
+                        )
+                      }
                     />
                   )}
 

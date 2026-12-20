@@ -132,6 +132,7 @@ export default function SourcePane({
   onSelectRequirementId,
   simulateHallucination,
   onToggleSimulateHallucination,
+  onRunGuardrailDemo,
   extractionMode,
   onExtractionModeChange,
   llmInfo,
@@ -164,6 +165,13 @@ export default function SourcePane({
     () => (analysis?.requirements || []).filter((r) => r.original_status !== null),
     [analysis],
   );
+
+  // Auto-open the Verification Audit Strip whenever the guardrail catches/downgrades a claim
+  useEffect(() => {
+    if (downgradedItems.length > 0) {
+      setAuditOpen(true);
+    }
+  }, [analysis?.request_id, downgradedItems.length]);
 
   const stats = analysis?.verification_stats;
 
@@ -408,18 +416,33 @@ export default function SourcePane({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label
-              className="inline-flex items-center gap-2 text-[11px] text-zinc-600 cursor-pointer select-none"
-              title="Injects one deliberately fabricated AI claim to prove the deterministic Python Quote Verification Layer rejects ungrounded quotes."
-            >
-              <input
-                type="checkbox"
-                checked={simulateHallucination}
-                onChange={(e) => onToggleSimulateHallucination(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500"
-              />
-              <span>Test quote guardrail (inject 1 fake claim)</span>
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                className="inline-flex items-center gap-2 text-[11px] text-zinc-600 cursor-pointer select-none"
+                title="Injects one deliberately fabricated AI claim to prove the deterministic Python Quote Verification Layer rejects ungrounded quotes."
+              >
+                <input
+                  type="checkbox"
+                  checked={simulateHallucination}
+                  onChange={(e) => onToggleSimulateHallucination(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500"
+                />
+                <span>Test quote guardrail</span>
+              </label>
+
+              {hasAnalysisForCurrentText && onRunGuardrailDemo && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={onRunGuardrailDemo}
+                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50/70 px-2 py-0.5 text-[10px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50 transition"
+                  title="One-click live demo: injects 1 fabricated $12,500 budget claim so you can watch the Python verifier reject it."
+                >
+                  <ShieldAlert className="h-3 w-3" />
+                  Try Guardrail Demo
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
@@ -500,13 +523,32 @@ export default function SourcePane({
                 Every Confirmed and Unclear item was verified verbatim against the pasted source string before rendering.
               </p>
               {downgradedItems.length > 0 && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-2 space-y-1">
-                  <p className="font-semibold text-rose-900">Guardrail rejections / downgrades:</p>
+                <div className="space-y-2">
+                  <p className="font-semibold text-rose-900 flex items-center gap-1.5">
+                    <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                    Guardrail Diff — {downgradedItems.length} claim(s) intercepted before reaching your brief
+                  </p>
                   {downgradedItems.map((item) => (
-                    <div key={item.id} className="text-rose-800">
-                      <span className="font-medium">{item.title}</span> — {item.original_status} →{' '}
-                      <span className="font-semibold">{item.status}</span>
-                      {item.verification_note ? `: ${item.verification_note}` : ''}
+                    <div
+                      key={item.id}
+                      className="grid grid-cols-1 sm:grid-cols-2 overflow-hidden rounded-xl border border-line bg-white"
+                    >
+                      <div className="border-b sm:border-b-0 sm:border-r border-line bg-rose-50/60 p-2.5 space-y-1">
+                        <span className="inline-block rounded bg-rose-200/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-rose-900">
+                          Before · Unguarded AI ({item.original_status})
+                        </span>
+                        <p className="font-medium text-rose-950 line-through decoration-rose-400">
+                          {item.title}
+                        </p>
+                      </div>
+                      <div className="bg-emerald-50/40 p-2.5 space-y-1">
+                        <span className="inline-block rounded bg-emerald-200/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-900">
+                          After · BriefReady Verifier ({item.status})
+                        </span>
+                        <p className="text-zinc-700 leading-snug">
+                          {item.verification_note || 'Downgraded by deterministic quote verifier.'}
+                        </p>
+                      </div>
                     </div>
                   ))}
                 </div>

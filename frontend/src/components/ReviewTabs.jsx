@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Copy,
   HelpCircle,
   Info,
+  Mail,
   Plus,
   Quote,
   ShieldAlert,
@@ -46,6 +48,7 @@ export default function ReviewTabs({
   onSelectQuote,
   onAddChecklistFromReq,
   onOpenQuestions,
+  onQuickCopyEmail,
 }) {
   const [filter, setFilter] = useState('all');
 
@@ -63,8 +66,82 @@ export default function ReviewTabs({
   const uncPct = rawTotal > 0 ? Math.round((uncCount / total) * 100) : 0;
   const missPct = rawTotal > 0 ? Math.max(0, 100 - confPct - uncPct) : 0;
 
+  const highRiskCount = (questions || []).filter((q) => q.included && q.risk === 'high').length;
+  const verdict =
+    confPct >= 85 && highRiskCount === 0
+      ? {
+          label: 'Ready to scope & quote',
+          sub: 'All major scoping pillars are backed verbatim by client wording.',
+          box: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
+          pill: 'bg-emerald-600 text-white',
+          icon: ShieldCheck,
+          iconColor: 'text-emerald-600',
+          showCopyCta: false,
+        }
+      : confPct >= 50
+        ? {
+            label: 'Almost ready — confirm gaps first',
+            sub: `${uncCount + missCount} item(s) still need clarification${highRiskCount > 0 ? ` (${highRiskCount} high-risk)` : ''} before locking an estimate.`,
+            box: 'border-amber-200 bg-amber-50/70 text-amber-950',
+            pill: 'bg-amber-600 text-white',
+            icon: AlertTriangle,
+            iconColor: 'text-amber-600',
+            showCopyCta: true,
+          }
+        : {
+            label: 'Not ready to quote',
+            sub: `${highRiskCount > 0 ? `${highRiskCount} high-risk question(s)` : `${uncCount + missCount} open gap(s)`} must be clarified before estimating or starting work.`,
+            box: 'border-rose-200 bg-rose-50/70 text-rose-950',
+            pill: 'bg-rose-600 text-white',
+            icon: ShieldAlert,
+            iconColor: 'text-rose-600',
+            showCopyCta: true,
+          };
+  const VerdictIcon = verdict.icon;
+
   return (
     <div className="space-y-4">
+      {/* Deterministic Safe-to-Quote Verdict Banner */}
+      <div className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 ${verdict.box}`}>
+        <div className="flex items-start gap-2.5 min-w-0">
+          <VerdictIcon className={`h-4 w-4 shrink-0 mt-0.5 ${verdict.iconColor}`} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold">{verdict.label}</span>
+              <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${verdict.pill}`}>
+                {confPct}% clear
+              </span>
+            </div>
+            <p className="text-[11px] opacity-85 leading-snug">{verdict.sub}</p>
+          </div>
+        </div>
+
+        {verdict.showCopyCta && (
+          <div className="flex items-center gap-1.5 shrink-0 no-print">
+            {onOpenQuestions && (
+              <button
+                type="button"
+                onClick={onOpenQuestions}
+                className="inline-flex items-center gap-1 rounded-lg border border-black/10 bg-white/85 px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-white transition"
+              >
+                <Mail className="h-3 w-3" />
+                Review Qs
+              </button>
+            )}
+            {onQuickCopyEmail && (
+              <button
+                type="button"
+                onClick={onQuickCopyEmail}
+                className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-zinc-800 transition"
+              >
+                <Copy className="h-3 w-3" />
+                Copy Email
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Three-state summary strip */}
       <div className="rounded-xl border border-line bg-[#FCFBF8] p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
