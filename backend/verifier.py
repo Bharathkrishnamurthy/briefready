@@ -26,7 +26,7 @@ VAGUE_LEXICON: list[tuple[str, str, str, str, bool]] = [
     (r"\bwhen(?:ever)?\s+(?:you\s+)?(?:can|ready|possible)\b", "whenever ready", "No schedule or review milestone is locked.", "Would a target delivery window work so we can schedule this reliably?", True),
     (r"\bnext week-?ish\b", "next week-ish", "Approximate phrasing leaves the exact delivery day open.", "Which specific date next week is the target?", True),
     (r"\bnext\s+week\b", "next week", "Relative timeframe without a specific day or calendar date.", "Which exact date next week can we expect this?", False),
-    (r"\bbefore\s+(?:the\s+)?(?:festive|holiday|christmas|diwali|new\s+year|summer|winter)\s*(?:season|rush)?\b", "before the festive/holiday season", "Seasonal deadline lacks a firm calendar cutoff date.", "What exact date (day/month) must the store be live?", True),
+    (r"\bbefore\s+(?:the\s+)?(?:festive|holiday|christmas|diwali|new\s+year|summer|winter)\s*(?:season|rush)?\b", "before the festive/holiday season", "Seasonal deadline lacks a firm calendar cutoff date.", "What exact date (day/month) must the project be live?", True),
     (r"\bshortly\b", "shortly", "Duration is left open to interpretation.", "By what specific date or timeframe should this be completed?", True),
     # Visual / quality adjectives
     (r"\bmodern\b", "modern", "Aesthetic style is subjective and varies widely across brands.", "Can you share 2–3 reference sites or brand guidelines that capture the style you want?", True),
@@ -573,8 +573,9 @@ def verify_and_assemble(
             )
         )
 
-    # Backfill TBC brief fields strictly from verified Confirmed requirements in the same category
-    # so Draft Brief never shows 0 confirmed when Review already has quote-verified Confirmed items.
+    # Keep Draft Brief strictly consistent with post-guardrail requirement statuses:
+    # 1) Never leave a brief field Confirmed if every requirement in its category was downgraded.
+    # 2) Backfill TBC brief fields strictly from verified Confirmed requirements in the same category.
     key_to_cat = {
         "deliverables": "deliverables",
         "features": "features",
@@ -584,6 +585,21 @@ def verify_and_assemble(
         "budget": "budget",
         "acceptance": "acceptance",
     }
+    cat_has_confirmed = {
+        cat: any(r.category == cat and r.status == "confirmed" for r in verified_requirements)
+        for cat in key_to_cat.values()
+    }
+    for i, bf in enumerate(verified_brief_fields):
+        cat = key_to_cat.get(bf.key)
+        if cat and bf.is_confirmed and not cat_has_confirmed.get(cat, False):
+            verified_brief_fields[i] = DraftBriefField(
+                key=bf.key,
+                label=bf.label,
+                value=TBC_TEXT,
+                is_confirmed=False,
+                source_quote=None,
+            )
+
     for i, bf in enumerate(verified_brief_fields):
         if bf.is_confirmed:
             continue
