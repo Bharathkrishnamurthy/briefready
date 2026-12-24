@@ -340,6 +340,7 @@ export default function App() {
   const handlePickSample = useCallback(
     (sample, autoRun = false) => {
       setInputText(sample.text);
+      setProjectTitle('');
       setError('');
       setActiveHighlight(null);
       setActiveReqId(null);

@@ -47,6 +47,7 @@ function buildSegments(text, activeHighlight, requirements, vagueTerms) {
 
   for (const req of requirements || []) {
     if (
+      !req.resolved_in_turn &&
       req.status === 'confirmed' &&
       req.quote_verified &&
       req.quote_span &&
