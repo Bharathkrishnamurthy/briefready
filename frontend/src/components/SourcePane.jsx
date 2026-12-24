@@ -248,6 +248,13 @@ export default function SourcePane({
               );
             })}
           </div>
+          {hasAnalysisForCurrentText && analysis.domain_profile && analysis.domain_profile !== domainProfile && (
+            <p className="mt-1.5 text-[10px] font-medium text-indigo-800">
+              Profile switched to{' '}
+              <strong>{profiles.find((p) => p.id === domainProfile)?.label || domainProfile}</strong> — click{' '}
+              <strong>Re-analyze</strong> below to apply its domain checks.
+            </p>
+          )}
         </div>
       )}
 

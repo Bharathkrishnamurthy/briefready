@@ -1485,7 +1485,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="border-t border-line/70 bg-white/60 py-3 px-6 text-center text-[11px] text-zinc-500 no-print">
-        BriefReady · Built by <span className="font-semibold text-zinc-700">BHARATH BUILDS</span> for CodeWarriors India 2026 (Round 2) · Stateless processing, edits saved only in your browser
+        BriefReady · Built by <span className="font-semibold text-zinc-700">BHARATH BUILDS</span> for CodeWarriors India 2026 (Round 3 Final) · Stateless processing, edits saved only in your browser
       </footer>
 
       {/* Client-Safe Sign-Off Preview Modal & Formatted PDF / Share Link */}

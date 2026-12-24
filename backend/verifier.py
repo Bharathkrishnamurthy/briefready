@@ -573,6 +573,35 @@ def verify_and_assemble(
             )
         )
 
+    # Backfill TBC brief fields strictly from verified Confirmed requirements in the same category
+    # so Draft Brief never shows 0 confirmed when Review already has quote-verified Confirmed items.
+    key_to_cat = {
+        "deliverables": "deliverables",
+        "features": "features",
+        "constraints": "constraints",
+        "timeline": "dates",
+        "responsibilities": "responsibilities",
+        "budget": "budget",
+        "acceptance": "acceptance",
+    }
+    for i, bf in enumerate(verified_brief_fields):
+        if bf.is_confirmed:
+            continue
+        cat = key_to_cat.get(bf.key)
+        if not cat:
+            continue
+        matches = [
+            r for r in verified_requirements if r.category == cat and r.status == "confirmed" and r.quote_verified and r.source_quote
+        ]
+        if matches:
+            verified_brief_fields[i] = DraftBriefField(
+                key=bf.key,
+                label=bf.label,
+                value="; ".join(r.title for r in matches[:3]),
+                is_confirmed=True,
+                source_quote=matches[0].source_quote,
+            )
+
     # Verify checklist items
     verified_checklist: list[ChecklistItem] = []
     seen_labels: set[str] = set()
