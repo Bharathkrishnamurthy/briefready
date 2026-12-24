@@ -16,6 +16,7 @@ Category = Literal[
 
 Status = Literal["confirmed", "unclear", "missing"]
 RiskLevel = Literal["high", "medium", "low"]
+DomainProfileId = Literal["general", "ecommerce", "saas", "mobile"]
 
 
 class TextSpan(BaseModel):
@@ -36,6 +37,9 @@ class RequirementItem(BaseModel):
     quote_indices: list[int] | None = None
     verification_note: str | None = None
     vague_terms: list[str] = Field(default_factory=list)
+    domain_check: bool = False
+    domain_badge: str | None = None
+    resolved_in_turn: int | None = None
 
 
 class VagueTermFlag(BaseModel):
@@ -98,17 +102,30 @@ class SampleRequest(BaseModel):
     text: str
 
 
+class DomainProfileInfo(BaseModel):
+    id: DomainProfileId
+    label: str
+    badge: str
+    description: str
+    sample_reply: str
+    check_count: int
+
+
 class AnalyzeRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=12000)
     project_name: str | None = Field(default=None, max_length=120)
     simulate_hallucination_test: bool = False
     extraction_mode: Literal["auto", "llm", "deterministic"] = "auto"
+    domain_profile: DomainProfileId = "general"
 
 
 class AnalyzeResponse(BaseModel):
     request_id: str
     original_text: str
     project_title: str
+    domain_profile: DomainProfileId = "general"
+    domain_profile_label: str = "General Website"
+    domain_checks_added: int = 0
     engine: str
     llm_fallback_reason: str | None = None
     analyzed_at: str
@@ -119,3 +136,42 @@ class AnalyzeResponse(BaseModel):
     questions: list[ClientQuestion]
     email_subject: str
     verification_stats: VerificationStats
+
+
+class ResolveReplyRequest(BaseModel):
+    original_text: str = Field(..., min_length=1, max_length=12000)
+    reply_text: str = Field(..., min_length=1, max_length=12000)
+    current_items: list[RequirementItem] = Field(default_factory=list)
+    turn_number: int = Field(default=2, ge=2, le=20)
+    domain_profile: DomainProfileId = "general"
+    extraction_mode: Literal["auto", "llm", "deterministic"] = "auto"
+
+
+class ReplyResolutionUpdate(BaseModel):
+    item_id: str
+    title: str
+    category: Category
+    previous_status: Status
+    new_status: Status
+    resolved_answer: str
+    source_quote: str | None = None
+    quote_verified: bool = False
+    quote_span: TextSpan | None = None
+    quote_indices: list[int] | None = None
+    verification_note: str | None = None
+    turn_number: int
+
+
+class ResolveReplyResponse(BaseModel):
+    turn_number: int
+    reply_text: str
+    engine: str
+    llm_fallback_reason: str | None = None
+    resolved_at: str
+    resolved_updates: list[ReplyResolutionUpdate]
+    new_scope_items: list[RequirementItem]
+    confirmed_delta: int
+    unresolved_count: int
+    quotes_checked: int
+    quotes_verified: int
+    quotes_downgraded: int

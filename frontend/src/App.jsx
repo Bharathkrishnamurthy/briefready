@@ -7,6 +7,7 @@ import {
   History,
   Mail,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Sparkles,
   ClipboardCheck,
@@ -18,8 +19,23 @@ import EditableBrief from './components/EditableBrief.jsx';
 import Checklist from './components/Checklist.jsx';
 import ClientQuestions from './components/ClientQuestions.jsx';
 import HistoryDrawer from './components/HistoryDrawer.jsx';
+import ClientSignOffView from './components/ClientSignOffView.jsx';
 import { FALLBACK_SAMPLES } from './data/samples.js';
-import { analyzeBrief, fetchHealth, fetchSamples } from './utils/api.js';
+import { FALLBACK_PROFILES } from './data/profiles.js';
+import {
+  analyzeBrief,
+  fetchHealth,
+  fetchProfiles,
+  fetchSamples,
+  resolveClientReply,
+} from './utils/api.js';
+import {
+  buildClientSafeSnapshot,
+  buildShareUrlFromToken,
+  decodeShareSnapshot,
+  encodeShareSnapshot,
+  extractShareTokenFromHash,
+} from './utils/shareSnapshot.js';
 import {
   downloadTextFile,
   formatBriefMarkdown,
@@ -58,6 +74,8 @@ export default function App() {
   const initial = useState(() => loadSavedState())[0];
 
   const [samples, setSamples] = useState(FALLBACK_SAMPLES);
+  const [profiles, setProfiles] = useState(FALLBACK_PROFILES);
+  const [domainProfile, setDomainProfile] = useState(initial?.domainProfile || 'general');
   const [backendStatus, setBackendStatus] = useState('checking'); // checking | waking | ok | offline
   const [llmInfo, setLlmInfo] = useState({ configured: false, provider: null, model: null });
   const [extractionMode, setExtractionMode] = useState(initial?.extractionMode || 'auto');
@@ -69,6 +87,12 @@ export default function App() {
   const [checklist, setChecklist] = useState(initial?.checklist || []);
   const [questions, setQuestions] = useState(initial?.questions || []);
   const [emailSubject, setEmailSubject] = useState(initial?.emailSubject || '');
+  const [replyHistory, setReplyHistory] = useState(initial?.replyHistory || []);
+  const [replyLoading, setReplyLoading] = useState(false);
+  const [replyError, setReplyError] = useState('');
+  const [signOffOpen, setSignOffOpen] = useState(false);
+  const [sharedSnapshot, setSharedSnapshot] = useState(null);
+  const [shareError, setShareError] = useState('');
 
   const [activeTab, setActiveTab] = useState(initial?.activeTab || 'review');
   const [viewMode, setViewMode] = useState(initial?.analysis ? 'annotated' : 'edit');
@@ -91,7 +115,30 @@ export default function App() {
     window.__briefreadyToastTimer = window.setTimeout(() => setToast(''), 2600);
   }, []);
 
-  // Load health & canonical samples with cold-start detection (>3s => "Waking up API server...")
+  // Detect standalone read-only share URL (#/share/...) on load & hash change
+  useEffect(() => {
+    const checkHash = async () => {
+      const token = extractShareTokenFromHash(window.location.hash);
+      if (!token) {
+        setSharedSnapshot(null);
+        setShareError('');
+        return;
+      }
+      try {
+        const decoded = await decodeShareSnapshot(token);
+        setSharedSnapshot(decoded);
+        setShareError('');
+      } catch (err) {
+        setSharedSnapshot(null);
+        setShareError(err?.message || 'Could not open this shared brief link.');
+      }
+    };
+    checkHash();
+    window.addEventListener('hashchange', checkHash);
+    return () => window.removeEventListener('hashchange', checkHash);
+  }, []);
+
+  // Load health, samples & domain profiles with cold-start detection (>3s => "Waking up API server...")
   useEffect(() => {
     let active = true;
     let wakeTimer = null;
@@ -120,6 +167,11 @@ export default function App() {
               if (active && Array.isArray(samplesData) && samplesData.length > 0) setSamples(samplesData);
             })
             .catch(() => {});
+          fetchProfiles()
+            .then((profData) => {
+              if (active && Array.isArray(profData) && profData.length > 0) setProfiles(profData);
+            })
+            .catch(() => {});
         })
         .catch(() => {
           if (!active) return;
@@ -136,7 +188,42 @@ export default function App() {
 
     pingHealth();
 
-    return () => {
+    // Standalone Read-Only Shared Brief Route (#/share/...)
+  if (sharedSnapshot) {
+    return (
+      <ClientSignOffView
+        snapshot={sharedSnapshot}
+        isStandalone
+        onOpenApp={() => {
+          window.location.hash = '';
+          setSharedSnapshot(null);
+        }}
+      />
+    );
+  }
+
+  if (shareError) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-6 text-center space-y-3">
+          <h1 className="text-base font-bold text-ink">Invalid Shared Brief Link</h1>
+          <p className="text-xs text-zinc-600">{shareError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              window.location.hash = '';
+              setShareError('');
+            }}
+            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition"
+          >
+            Open BriefReady
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return () => {
       active = false;
       window.clearTimeout(wakeTimer);
       window.clearTimeout(retryTimer);
@@ -165,13 +252,15 @@ export default function App() {
         emailSubject,
         activeTab,
         extractionMode,
+        domainProfile,
+        replyHistory,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       if (analysis || inputText) setSavedAt(new Date());
     } catch {
       // ignore storage quota issues
     }
-  }, [inputText, projectTitle, analysis, briefFields, checklist, questions, emailSubject, activeTab, extractionMode]);
+  }, [inputText, projectTitle, analysis, briefFields, checklist, questions, emailSubject, activeTab, extractionMode, domainProfile, replyHistory]);
 
   const runAnalysis = useCallback(
     async (overrideText, overrideSimulate) => {
@@ -197,6 +286,7 @@ export default function App() {
           simulateHallucinationTest:
             overrideSimulate !== undefined ? overrideSimulate : simulateHallucination,
           extractionMode,
+          domainProfile,
         });
         setAnalysis(res);
         setBackendStatus('ok');
@@ -206,6 +296,8 @@ export default function App() {
         setChecklist(res.checklist);
         setQuestions(res.questions);
         setEmailSubject(res.email_subject);
+        setReplyHistory([]);
+        setReplyError('');
         setViewMode('annotated');
         setActiveTab('review');
         setMobilePane('review');
@@ -241,7 +333,7 @@ export default function App() {
         setLoading(false);
       }
     },
-    [inputText, projectTitle, simulateHallucination, extractionMode, showToast],
+    [inputText, projectTitle, simulateHallucination, extractionMode, domainProfile, showToast],
   );
 
   const handlePickSample = useCallback(
@@ -284,6 +376,9 @@ export default function App() {
     setChecklist([]);
     setQuestions([]);
     setEmailSubject('');
+    setReplyHistory([]);
+    setReplyError('');
+    setSignOffOpen(false);
     setActiveHighlight(null);
     setActiveReqId(null);
     setError('');
@@ -457,6 +552,220 @@ export default function App() {
     showToast('Restored original status');
   };
 
+  // Improvement 1: Multi-Turn Client Reply Resolution Handler
+  const handleSubmitClientReply = async (replyText) => {
+    if (!analysis) return false;
+    setReplyLoading(true);
+    setReplyError('');
+    const nextTurn = replyHistory.length + 2;
+    const prevStats = analysis.verification_stats;
+    const prevTotal = Math.max(
+      1,
+      (prevStats.confirmed_count || 0) + (prevStats.unclear_count || 0) + (prevStats.missing_count || 0),
+    );
+    const beforePct = Math.round(((prevStats.confirmed_count || 0) / prevTotal) * 100);
+
+    // Snapshot for crisp 1-click Undo Turn
+    const prevSnapshot = {
+      analysis,
+      briefFields,
+      checklist,
+      questions,
+    };
+
+    try {
+      const res = await resolveClientReply({
+        originalText: analysis.original_text,
+        replyText,
+        currentItems: analysis.requirements,
+        turnNumber: nextTurn,
+        domainProfile,
+        extractionMode,
+      });
+
+      const updatesById = new Map(res.resolved_updates.map((u) => [u.item_id, u]));
+      const resolvedIds = new Set();
+
+      const updatedReqs = analysis.requirements.map((r) => {
+        const u = updatesById.get(r.id);
+        if (!u) return r;
+        if (u.quote_verified && u.new_status === 'confirmed') {
+          resolvedIds.add(r.id);
+          return {
+            ...r,
+            status: 'confirmed',
+            source_quote: u.source_quote,
+            quote_verified: true,
+            quote_span: u.quote_span,
+            quote_indices: u.quote_indices,
+            verification_note: u.verification_note,
+            detail: u.resolved_answer || r.detail,
+            resolved_in_turn: nextTurn,
+            vague_terms: [],
+          };
+        }
+        if (u.quote_verified && u.new_status === 'unclear') {
+          return {
+            ...r,
+            status: 'unclear',
+            verification_note: u.verification_note,
+            detail: `${r.detail} (Turn ${nextTurn}: "${u.source_quote}")`,
+          };
+        }
+        return {
+          ...r,
+          verification_note: u.verification_note || r.verification_note,
+        };
+      });
+
+      const mergedReqs = [...updatedReqs, ...(res.new_scope_items || [])];
+      const nextStats = {
+        ...prevStats,
+        total_extracted: mergedReqs.length,
+        confirmed_count: mergedReqs.filter((r) => r.status === 'confirmed').length,
+        unclear_count: mergedReqs.filter((r) => r.status === 'unclear').length,
+        missing_count: mergedReqs.filter((r) => r.status === 'missing').length,
+        quotes_checked: (prevStats.quotes_checked || 0) + (res.quotes_checked || 0),
+        quotes_verified: (prevStats.quotes_verified || 0) + (res.quotes_verified || 0),
+        quotes_downgraded: (prevStats.quotes_downgraded || 0) + (res.quotes_downgraded || 0),
+      };
+      const nextTotal = Math.max(
+        1,
+        nextStats.confirmed_count + nextStats.unclear_count + nextStats.missing_count,
+      );
+      const afterPct = Math.round((nextStats.confirmed_count / nextTotal) * 100);
+
+      setAnalysis({
+        ...analysis,
+        requirements: mergedReqs,
+        verification_stats: nextStats,
+      });
+
+      // Sync newly confirmed answers into matching Draft Brief fields
+      setBriefFields((prev) =>
+        prev.map((f) => {
+          const matchingUpdate = res.resolved_updates.find(
+            (u) =>
+              u.quote_verified &&
+              u.new_status === 'confirmed' &&
+              CATEGORY_TO_BRIEF_KEY[u.category] === f.key,
+          );
+          if (!matchingUpdate) return f;
+          const isTbc = !f.value || f.value.trim().toLowerCase() === 'to be confirmed';
+          return {
+            ...f,
+            value: isTbc ? matchingUpdate.resolved_answer : `${f.value}; ${matchingUpdate.resolved_answer}`,
+            is_confirmed: true,
+            source_quote: matchingUpdate.source_quote,
+          };
+        }),
+      );
+
+      // Update checklist items linked to resolved requirements or new scope items
+      setChecklist((prev) => {
+        const updated = prev.map((c) => {
+          if (c.id.startsWith('chk-') && resolvedIds.has(c.id.slice(4))) {
+            return { ...c, status: 'confirmed', label: c.label.replace(/\s*\(to be confirmed\)\s*$/i, '') };
+          }
+          const matchedUpdate = res.resolved_updates.find(
+            (u) =>
+              u.quote_verified &&
+              u.new_status === 'confirmed' &&
+              c.category === u.category &&
+              c.status === 'tbc',
+          );
+          if (matchedUpdate) {
+            return {
+              ...c,
+              status: 'confirmed',
+              label: c.label.replace(/\s*\(to be confirmed\)\s*$/i, ''),
+              source_quote: matchedUpdate.source_quote,
+              quote_verified: true,
+            };
+          }
+          return c;
+        });
+        const extras = (res.new_scope_items || [])
+          .filter((ni) => ni.status === 'confirmed')
+          .map((ni) => ({
+            id: `chk-${ni.id}`,
+            label: ni.title,
+            category: ni.category,
+            status: 'confirmed',
+            source_quote: ni.source_quote,
+            quote_verified: true,
+            done: false,
+          }));
+        return [...updated, ...extras];
+      });
+
+      // Auto-exclude questions linked to items that are now Confirmed
+      setQuestions((prev) =>
+        prev.map((q) => (q.related_item_id && resolvedIds.has(q.related_item_id) ? { ...q, included: false } : q)),
+      );
+
+      setReplyHistory((prev) => [
+        {
+          turnNumber: nextTurn,
+          replyText,
+          engine: res.engine,
+          resolvedCount: res.confirmed_delta,
+          newScopeCount: (res.new_scope_items || []).length,
+          quotesChecked: res.quotes_checked,
+          quotesVerified: res.quotes_verified,
+          beforePct,
+          afterPct,
+          prevSnapshot,
+        },
+        ...prev,
+      ]);
+
+      showToast(
+        `Turn ${nextTurn} verified: ${res.confirmed_delta} flipped Confirmed (${beforePct}% → ${afterPct}%)`,
+      );
+      return true;
+    } catch (err) {
+      setReplyError(err.message || 'Could not reconcile reply right now.');
+      return false;
+    } finally {
+      setReplyLoading(false);
+    }
+  };
+
+  const handleUndoLastTurn = () => {
+    if (replyHistory.length === 0) return;
+    const [latest, ...rest] = replyHistory;
+    if (latest?.prevSnapshot) {
+      setAnalysis(latest.prevSnapshot.analysis);
+      setBriefFields(latest.prevSnapshot.briefFields);
+      setChecklist(latest.prevSnapshot.checklist);
+      setQuestions(latest.prevSnapshot.questions);
+    }
+    setReplyHistory(rest);
+    showToast(`Undid Turn ${latest.turnNumber} reply`);
+  };
+
+  // Improvement 3: Shareable Read-Only Brief Link
+  const activeProfileObj = profiles.find((p) => p.id === domainProfile) || profiles[0];
+  const currentSnapshot = analysis
+    ? buildClientSafeSnapshot({
+        projectTitle,
+        domainProfileLabel: analysis.domain_profile_label || activeProfileObj?.label,
+        analysis,
+        briefFields,
+        checklist,
+        questions,
+        replyHistory,
+      })
+    : null;
+
+  const handleCopyShareLink = async () => {
+    if (!currentSnapshot) return;
+    const token = await encodeShareSnapshot(currentSnapshot);
+    const url = buildShareUrlFromToken(token);
+    await copyToClipboard(url, 'Shareable read-only link');
+  };
+
   // Brief edit handlers
   const handleUpdateField = (key, value) => {
     setBriefFields((prev) =>
@@ -593,6 +902,41 @@ export default function App() {
     },
   ];
 
+  // Standalone Read-Only Shared Brief Route (#/share/...)
+  if (sharedSnapshot) {
+    return (
+      <ClientSignOffView
+        snapshot={sharedSnapshot}
+        isStandalone
+        onOpenApp={() => {
+          window.location.hash = '';
+          setSharedSnapshot(null);
+        }}
+      />
+    );
+  }
+
+  if (shareError) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-6 text-center space-y-3">
+          <h1 className="text-base font-bold text-ink">Invalid Shared Brief Link</h1>
+          <p className="text-xs text-zinc-600">{shareError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              window.location.hash = '';
+              setShareError('');
+            }}
+            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition"
+          >
+            Open BriefReady
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-canvas">
       {/* Top Studio Header */}
@@ -654,6 +998,18 @@ export default function App() {
               <span className="hidden lg:inline text-[11px] text-zinc-400">
                 Saved locally
               </span>
+            )}
+
+            {analysis && (
+              <button
+                type="button"
+                onClick={() => setSignOffOpen(true)}
+                aria-label="Open Client Sign-Off Preview and Shareable Brief"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Client Sign-Off</span>
+              </button>
             )}
 
             <button
@@ -731,6 +1087,9 @@ export default function App() {
               onInputChange={(val) => setInputText(val)}
               samples={samples}
               onPickSample={(s) => handlePickSample(s, false)}
+              profiles={profiles}
+              domainProfile={domainProfile}
+              onDomainProfileChange={setDomainProfile}
               onAnalyze={() => runAnalysis()}
               loading={loading}
               isSlowAnalyze={isSlowAnalyze}
@@ -861,7 +1220,42 @@ export default function App() {
                     {tabs.map((tab) => {
                       const Icon = tab.icon;
                       const isActive = activeTab === tab.id;
-                      return (
+                      // Standalone Read-Only Shared Brief Route (#/share/...)
+  if (sharedSnapshot) {
+    return (
+      <ClientSignOffView
+        snapshot={sharedSnapshot}
+        isStandalone
+        onOpenApp={() => {
+          window.location.hash = '';
+          setSharedSnapshot(null);
+        }}
+      />
+    );
+  }
+
+  if (shareError) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-6 text-center space-y-3">
+          <h1 className="text-base font-bold text-ink">Invalid Shared Brief Link</h1>
+          <p className="text-xs text-zinc-600">{shareError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              window.location.hash = '';
+              setShareError('');
+            }}
+            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition"
+          >
+            Open BriefReady
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
                         <button
                           key={tab.id}
                           id={`tab-${tab.id}`}
@@ -915,6 +1309,13 @@ export default function App() {
                       }
                       onResolveRequirement={handleResolveRequirement}
                       onUndoResolveRequirement={handleUndoResolveRequirement}
+                      domainProfileLabel={analysis.domain_profile_label || activeProfileObj?.label}
+                      sampleReply={activeProfileObj?.sample_reply}
+                      replyHistory={replyHistory}
+                      replyLoading={replyLoading}
+                      replyError={replyError}
+                      onSubmitReply={handleSubmitClientReply}
+                      onUndoLastTurn={handleUndoLastTurn}
                     />
                   )}
 
@@ -1038,6 +1439,15 @@ export default function App() {
       <footer className="border-t border-line/70 bg-white/60 py-3 px-6 text-center text-[11px] text-zinc-500 no-print">
         BriefReady · Built by <span className="font-semibold text-zinc-700">BHARATH BUILDS</span> for CodeWarriors India 2026 (Round 2) · Stateless processing, edits saved only in your browser
       </footer>
+
+      {/* Client-Safe Sign-Off Preview Modal & Formatted PDF / Share Link */}
+      {signOffOpen && currentSnapshot && (
+        <ClientSignOffView
+          snapshot={currentSnapshot}
+          onCopyShareLink={handleCopyShareLink}
+          onClose={() => setSignOffOpen(false)}
+        />
+      )}
 
       {/* Local Recent Briefs History Drawer */}
       <HistoryDrawer

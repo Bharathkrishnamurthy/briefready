@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
+  Layers,
 } from 'lucide-react';
 
 function buildSegments(text, activeHighlight, requirements, vagueTerms) {
@@ -121,6 +122,9 @@ export default function SourcePane({
   onInputChange,
   samples,
   onPickSample,
+  profiles,
+  domainProfile,
+  onDomainProfileChange,
   onAnalyze,
   loading,
   isSlowAnalyze,
@@ -214,6 +218,37 @@ export default function SourcePane({
           </div>
         )}
       </div>
+
+      {/* Domain Profile Selector */}
+      {profiles && profiles.length > 0 && (
+        <div className="border-b border-line/70 px-4 py-2 bg-[#FAF9F6] no-print">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 shrink-0 mr-0.5">
+              <Layers className="h-3 w-3 text-zinc-500" />
+              Profile:
+            </span>
+            {profiles.map((p) => {
+              const active = domainProfile === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onDomainProfileChange(p.id)}
+                  title={`${p.description} (${p.check_count} domain checks)`}
+                  aria-pressed={active}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/40 transition ${
+                    active
+                      ? 'border-indigo-700 bg-indigo-700 text-white shadow-sm'
+                      : 'border-line bg-white text-zinc-700 hover:border-indigo-400 hover:text-indigo-800'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Sample chips */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line/70 px-4 py-2 bg-white no-print">

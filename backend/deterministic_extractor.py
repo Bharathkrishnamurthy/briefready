@@ -416,6 +416,36 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             )
             break
 
+    # 7b. Detect technical contradictions (e.g., "static site" + "real-time chat/auth/login")
+    has_static = re.search(r"\b(?:static\s+(?:site|website|html)|no\s+backend)\b", text, flags=re.IGNORECASE)
+    has_dynamic = re.search(
+        r"\b(real[- ]?time\s+chat|websocket[s]?|live\s+chat|user\s+auth(?:entication)?|login|sign[- ]?up|database|admin\s+dashboard|stripe\s+subscriptions?|checkout)\b",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if has_static and has_dynamic:
+        static_phrase = _clean_quote_slice(text, has_static.group(0))
+        dynamic_phrase = _clean_quote_slice(text, has_dynamic.group(0))
+        rid = add_req(
+            "constraints",
+            "Contradictory architecture requirement",
+            f"Request asks for both \"{static_phrase}\" and \"{dynamic_phrase}\" — a purely static/no-backend site cannot support real-time or authenticated features natively.",
+            "unclear",
+            static_phrase,
+            vague_terms=[dynamic_phrase],
+            dedup_key="contradiction:static-dynamic",
+        )
+        questions.append(
+            {
+                "id": f"q-{len(questions) + 1}",
+                "question": f"You asked for both \"{static_phrase}\" and \"{dynamic_phrase}\". Should we include a backend/API service, or drop the dynamic feature for v1?",
+                "why_it_matters": "Resolves a direct technical contradiction before architecture and cost estimation.",
+                "risk": "high",
+                "category": "constraints",
+                "related_item_id": rid,
+            }
+        )
+
     # 8. Identify missing scoping decisions (core BriefReady epistemic discipline!)
     if not has_category["deliverables"]:
         rid = add_req(

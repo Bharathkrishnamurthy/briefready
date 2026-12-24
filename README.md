@@ -3,158 +3,174 @@
 ![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat-square&logo=vercel)
 ![Backend API](https://img.shields.io/badge/API-FastAPI_on_Render-009688?style=flat-square&logo=fastapi)
 ![AI Engine](https://img.shields.io/badge/LLM-Gemini_3.5_Flash_Lite_%2B_Fallback-4285F4?style=flat-square&logo=google)
-![Tests](https://img.shields.io/badge/Tests-20%2F20_Passing-10B981?style=flat-square&logo=pytest)
+![Tests](https://img.shields.io/badge/Tests-28%2F28_Passing-10B981?style=flat-square&logo=pytest)
 
-> **Team:** BHARATH BUILDS (Solo Developer) · **Event:** CodeWarriors India 2026 (Round 2 — The Build)
+> **Team:** BHARATH BUILDS (Solo Developer — Bharath K) · **Event:** CodeWarriors India 2026 (**Round 3 — Final Build**)
 >
 > Separate **Confirmed** client requirements from **Unclear** wording and **Missing** decisions—without inventing assumptions.
 
 ![BriefReady Live Production Screenshot](docs/assets/briefready-live-review.png)
 
-BriefReady is a zero-integration, stateless web application that turns a single pasted project request (from WhatsApp, Slack, or email) into a quote-verified brief review, an inline-editable draft brief with `To be confirmed` locks, a deliverables checklist, and a copy-ready clarification email for the client.
+---
+
+## Live Links
+
+- **Working Web App:** https://briefready-bharathkrishnamurthy.vercel.app *(zero login wall)*
+- **Backend API Health:** https://briefready-api-7ry6.onrender.com/api/health
+- **Source Repository:** https://github.com/Bharathkrishnamurthy/briefready *(public)*
+- **Final Project PDF:** [docs/BriefReady_Round3_Final_Report.pdf](docs/BriefReady_Round3_Final_Report.pdf)
 
 ---
 
-## Live Links & Demo
+## The Three Major Round 3 Improvements (Delivered)
 
-- **Working Web App:** https://briefready-bharathkrishnamurthy.vercel.app
-- **Backend API:** https://briefready-api-7ry6.onrender.com/api/health
-- **Source Repository:** https://github.com/Bharathkrishnamurthy/briefready
-- **No sign-in required:** Judges can open the app and click any one-click sample request (or paste their own) immediately.
+1. **Multi-Turn Client Reply Tracker (Thread Resolution Engine)**
+   - **Backend (`POST /api/resolve-reply`, `backend/reply_resolver.py`):** Accepts `{ original_text, reply_text, current_items, turn_number, domain_profile, extraction_mode }`. Isolates both messages inside strict `<untrusted_client_request>` and `<untrusted_client_reply>` XML prompt-injection delimiters. Runs the deterministic Python Quote Verification Layer on every proposed update—only flipping an item to **Confirmed** when the cited quote matches the new reply verbatim with exact `[start, end]` character offsets and contains no unresolved deferral words (`TBD`, `later`, `flexible`). Also detects brand-new scope creep introduced in replies and supports clean fallback when Gemini rate-limits or times out.
+   - **Frontend (`frontend/src/components/ReplyTracker.jsx`):** Embedded directly inside the `Review` tab with a one-click domain-matched **Load Sample Reply** button, **Turn-by-Turn Resolution History** (`29% → 85% clear`), `Turn 2 Reply` badges on resolved/added items, automatic sync into `Draft Brief` and `Checklist`, automatic exclusion of resolved linked questions, and 1-click **Undo Turn**.
 
----
+2. **Domain-Specific Scoping Templates & Gap Rules**
+   - **Backend (`GET /api/profiles`, `backend/templates.py`):** Defines 4 selectable scoping profiles (**General Website**, **E-Commerce Store**, **SaaS MVP**, **Mobile App**) merged into `POST /api/analyze` without ever inventing answers:
+     - **General Website:** Exact page count & sitemap, CMS & self-editing needs, browser/device/accessibility baseline.
+     - **E-Commerce Store:** Payment gateway & methods, shipping zones/rates & tax/GST, SKU count & variants, return/refund policy, inventory sync & fulfillment.
+     - **SaaS MVP:** Auth & user roles (RBAC), billing & subscription tiers, multi-tenancy & org data isolation, core third-party API integrations, data export & deletion.
+     - **Mobile App:** iOS vs. Android target platforms, push notifications, offline support & sync, App Store & Play Store release ownership.
+   - **Frontend:** Project Profile selector right above the Client Request box. Domain-detected missing items carry explicit template badges (e.g., **`E-Commerce Check`**, **`SaaS MVP Check`**, **`Mobile App Check`**).
 
-## Completed Features (Round 2)
-
-1. **Split-Pane Source & Review Workspace** — Keeps the original pasted client message visible beside the structured review at all times, with a toggle between raw editing and inline-annotated quoting.
-2. **Three-State Epistemic Classification** — Every requirement is categorized across Deliverables, Features, Constraints, Dates & Timeline, Responsibilities, Budget, and Acceptance Criteria and labeled strictly as **Confirmed**, **Unclear**, or **Missing**.
-3. **Deterministic Python Quote Verification Layer (`backend/verifier.py`)**
-   - Checks every `Confirmed` and `Unclear` item's `source_quote` verbatim against the original pasted string (exact match, case-insensitive exact match, and whitespace-normalized match mapped back to exact original character offsets).
-   - Rejects hallucinated, paraphrased, or missing quotes by downgrading the item to **Missing** with an explicit audit reason.
-   - Downgrades `Confirmed` claims to **Unclear** when their cited quote contains blocking ambiguous terms (e.g., `ASAP`, `quickly`, `affordable`, `modern`).
-4. **Live Quote-Guardrail Self-Test** — A one-click checkbox (`Test quote guardrail`) injects one deliberately fabricated AI claim (`$12,500 fixed budget`) so reviewers can watch the Python verifier reject and downgrade it in real time inside the Verification Audit Strip.
-5. **Interactive Quote Highlighting & Vague-Term Lexicon** — Scans 50+ ambiguous scoping terms (`modern`, `simple`, `clean`, `ASAP`, `etc.`, `scalable`, `handle everything`, `affordable`, `TBD`, etc.), highlights them inline with hover tooltips explaining *why* they are risky, and lets users click any quote chip to scroll and pulse-highlight the exact source phrase.
-6. **Inline-Editable Draft Brief with `To be confirmed` Locks** — Unresolved brief fields stay locked to `To be confirmed` until edited by the user; supports resetting fields back to TBC, copying as Markdown, downloading `.md`, and printing/saving to PDF.
-7. **Editable Deliverables Checklist** — Add, edit, check off, remove, toggle `Confirmed` / `To be confirmed` status, jump to source quotes, and copy plain-text checklists. Also supports adding items directly from any Review card.
-8. **Risk-Ranked Client Questions & Copyable Email** — Sorts open questions by risk (`HIGH` → `MEDIUM` → `LOW`), lets users edit wording, edit the email subject, toggle inclusion, add custom questions, preview the exact email, and copy in one click.
-9. **5 Curated One-Click Sample Requests** — Includes a vague WhatsApp website lead, an e-commerce redesign email, a SaaS MVP Slack note, a mobile booking app message, and a well-scoped RFP brief for contrast.
-10. **Local Browser Persistence (`localStorage`)** — Preserves the pasted request, analysis, and all user edits across page refreshes without storing client data on the server.
-11. **Automated Guardrail Test Suite (`backend/test_samples.py`)** — 20 isolated pytest checks confirming zero ungrounded `Confirmed` quotes across all samples, hallucination/prompt-injection rejection, contradictory requirements, stacked vague terms, smart-quote normalization, mocked LLM timeout retry-once backoff, and per-IP rate limiting.
-12. **Safe-to-Quote Verdict & Side-by-Side Guardrail Diff Demo** — Deterministic readiness banner (`Not ready to quote` / `Almost ready` / `Ready to scope & quote`) with quick `Copy Email` CTA, plus a 1-click **`Try Guardrail Demo`** button rendering a visual **Before (Unguarded AI) → After (BriefReady Verifier)** diff card.
-13. **Live Inline `Resolve` on `Missing` / `Unclear` Cards** — Record client answers during a call directly on any open card to flip it to `Confirmed`, watch `clear scope %` climb live, auto-exclude the resolved question from outgoing emails, and sync into `Draft Brief` (with 1-click `Undo`).
-14. **Local `Recent Briefs` History Drawer** — Stores up to 8 recent reviews strictly in browser `localStorage` (zero backend DB) so users and judges can jump between briefs (e.g., `29%` vague vs `100%` detailed) in one click.
+3. **Shareable Read-Only Client Sign-Off Brief & Formatted PDF Export**
+   - **Client-Safe Sign-Off View (`frontend/src/components/ClientSignOffView.jsx`):** Strips out all internal working notes, engine toggles, and debug strips. Shows only Confirmed scope (with verbatim quotes & `Turn N Reply` badges), Brief Summary (`Confirmed` vs **`To be confirmed`**), Deliverables Checklist, prioritized open questions, verbatim source messages (+ reply turns), and a **Pre-Kickoff Approval & Signature Block**.
+   - **Formatted A4 PDF Export:** Dedicated `@media print` stylesheet with A4 margins, `break-inside: avoid` cards, exact badge colors, and zero UI chrome.
+   - **Stateless Shareable Read-Only Link (`frontend/src/utils/shareSnapshot.js`):** Compresses a client-safe snapshot directly into the URL hash (`/#/share/d.<base64url>` via browser-native `CompressionStream('deflate-raw')` with UTF-8 base64url JSON fallback). Opens cleanly in any Incognito window with zero database and zero authentication.
 
 ---
 
-## Technology Stack & Implementation Details
+## Architecture Diagram
 
-| Layer | Technology | Purpose |
+```mermaid
+flowchart TD
+    U[User / Judge — No Login] --> SP["Source Pane<br/>(Domain Profile + Pasted Request)"]
+    SP -->|"POST /api/analyze"| API["FastAPI Stateless Backend<br/>(Rate Limit + 12k Cap + CORS)"]
+    API --> LLM["Dual-Mode Extractor<br/>Gemini 3.5 Flash Lite (11s timeout, 1 retry)<br/>or Deterministic Fallback"]
+    LLM --> VER["Deterministic Python Quote Verifier<br/>Exact + Normalized [start, end] Spans<br/>50+ Vague-Term Lexicon & Contradiction Check"]
+    VER --> DOM["Domain Scoping Templates<br/>(General / E-Commerce / SaaS / Mobile)"]
+    DOM --> UI["Split-Pane React Workspace<br/>(Quoted Source · Review · Draft Brief · Checklist · Questions)"]
+
+    UI -->|"Paste Follow-Up Reply<br/>POST /api/resolve-reply"| RES["Multi-Turn Reply Resolver<br/>XML Delimiters + Verbatim Reply Verifier"]
+    RES -->|"Flip to Confirmed + Turn N Badge<br/>Live Scope % Climb + Undo"| UI
+
+    UI -->|"Compress JSON (deflate-raw)"| SHARE["Read-Only Client Sign-Off Brief<br/>/#/share/... URL Hash + A4 PDF"]
+```
+
+---
+
+## Repository Structure
+
+```text
+briefready/
+├── backend/
+│   ├── main.py                     # FastAPI endpoints, CORS lockdown, per-IP rate limit
+│   ├── schemas.py                  # Pydantic v2 models (analyze, profiles, resolve-reply)
+│   ├── templates.py                # 4 Domain-Specific Scoping Profiles & gap checks
+│   ├── verifier.py                 # Deterministic verbatim quote verifier & vague-term lexicon
+│   ├── deterministic_extractor.py  # Rule-based fallback extractor + contradiction detector
+│   ├── reply_resolver.py           # Multi-turn follow-up reply reconciliation engine
+│   ├── llm_service.py              # Provider-agnostic httpx client (Gemini/Groq/OpenAI-compat)
+│   ├── test_samples.py             # 28-test automated pytest verification suite
+│   ├── requirements.txt
+│   ├── Dockerfile                  # Non-root Python 3.11 container + HEALTHCHECK
+│   └── .dockerignore
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx                 # Split-pane workspace, Reply state, #/share/ router
+│   │   ├── components/
+│   │   │   ├── SourcePane.jsx      # Profile selector, annotated highlights, Guardrail Diff
+│   │   │   ├── ReviewTabs.jsx      # Verdict banner, ReplyTracker, inline Resolve, domain badges
+│   │   │   ├── ReplyTracker.jsx    # Multi-turn client reply panel & history
+│   │   │   ├── ClientSignOffView.jsx # Client-safe Sign-Off Preview, PDF & Share Link
+│   │   │   ├── EditableBrief.jsx   # TBC-locked brief editor, Plain Text/MD/PDF exports
+│   │   │   ├── Checklist.jsx       # Deliverables checklist + Markdown/text copy
+│   │   │   ├── ClientQuestions.jsx # Risk-ranked questions + Email preview & copy
+│   │   │   ├── HistoryDrawer.jsx   # Local Recent Briefs History (localStorage, max 8)
+│   │   │   └── ErrorBoundary.jsx   # Graceful UI crash recovery
+│   │   ├── utils/
+│   │   │   ├── api.js              # API client
+│   │   │   ├── formatters.js       # Markdown, Plain Text, Checklist & Email builders
+│   │   │   └── shareSnapshot.js    # deflate-raw URL-hash snapshot encoder/decoder
+│   │   └── data/
+│   │       ├── samples.js          # 5 curated one-click sample requests
+│   │       └── profiles.js         # Local fallback profile definitions
+│   ├── vercel.json
+│   └── package.json
+├── docs/
+│   ├── assets/briefready-live-review.png
+│   ├── BriefReady_Round2_Submission.pdf
+│   └── BriefReady_Round3_Final_Report.pdf
+├── render.yaml
+└── README.md
+```
+
+---
+
+## API Endpoints
+
+| Method | Path | Purpose |
 |---|---|---|
-| **Frontend** | React 18, Vite 6, Tailwind CSS 3, Lucide Icons | Responsive split-pane workspace, inline editing, quote highlighting, print-friendly brief export, and one-click clipboard actions. |
-| **Backend API** | Python 3.11+, FastAPI, Pydantic v2, Uvicorn | Stateless REST API (`GET /api/health`, `GET /api/samples`, `POST /api/analyze`) with strict schema validation. |
-| **Extraction Engine** | Dual-mode: Structured-Output LLM (`httpx` → Gemini / OpenAI-compatible) + Deterministic Rule-Based Extractor | Supports live LLM extraction when `LLM_API_KEY` is configured and automatically runs `deterministic_extractor.py` when no key is set or an upstream API fails/times out. |
-| **Verification Guardrail** | Pure Python regex & substring matcher (`verifier.py`) | Verifies verbatim character spans, merges the 50+ phrase vague-term lexicon with LLM flags, downgrades ungrounded or ambiguous claims, and enforces `To be confirmed` locks. |
-| **Persistence** | Browser `localStorage` | Saves in-progress edits locally; server remains completely stateless (in-memory only). |
-| **Testing** | Pytest + FastAPI `TestClient` | Verifies API contract and zero-hallucination guardrail invariants. |
-| **Deployment** | Vercel (`frontend/vercel.json`) + Render (`render.yaml`, `backend/Dockerfile`) | Zero-login public web demo and reproducible container-friendly backend setup. |
-
-### Architecture Flow
-
-```
-Pasted Client Request
-        │
-        ▼
-POST /api/analyze (FastAPI)
-        │
-        ├──► LLM Extractor (Gemini / OpenAI-compat via httpx, if LLM_API_KEY set)
-        │          └─ on missing key / timeout / error ─► Deterministic Rule-Based Extractor
-        │
-        ▼
-Deterministic Python Quote Verification Layer (verifier.py)
-  1. Verbatim substring & whitespace-normalized span matcher
-  2. Rejects ungrounded/paraphrased quotes -> downgrades to Missing
-  3. Curated 50+ vague-term lexicon scan & overlap deduplication
-  4. Enforces Unclear on ambiguous timelines/budgets & TBC locks on unresolved brief fields
-  5. Risk-sorts client questions & computes VerificationStats
-        │
-        ▼
-Split-Pane React Workspace (Quoted Source · Review · Draft Brief · Checklist · Questions)
-```
+| `GET` / `HEAD` | `/api/health` | Lightweight uptime & engine diagnostics (`status`, `mode`, `llm_configured`, `uptime_seconds`, `rate_limit_per_minute`). Compatible with UptimeRobot. |
+| `GET` | `/api/samples` | Returns 5 curated client requests (vague WhatsApp lead through detailed RFP). |
+| `GET` | `/api/profiles` | Returns the 4 domain scoping profiles (`general`, `ecommerce`, `saas`, `mobile`) and tailored sample follow-up replies. |
+| `POST` | `/api/analyze` | Analyzes a pasted request with `domain_profile`, `extraction_mode` (`auto`/`llm`/`deterministic`), and optional `simulate_hallucination_test`. |
+| `POST` | `/api/resolve-reply` | Reconciles a client follow-up reply (`turn_number >= 2`) against open items, verifying every quote strictly against `reply_text` with `[start, end]` offsets. |
 
 ---
 
-## Changes Made to the Original Round 1 Plan
+## Automated Testing & Verification Evidence
 
-1. **Added a Dual-Mode Extraction Engine with Deterministic Fallback:** The original plan relied solely on a free-tier structured LLM API. During Round 2 implementation we added `backend/deterministic_extractor.py` as a built-in fallback using the exact same JSON contract and verification layer. This guarantees judges never hit free-tier quota errors, rate limits, or missing-key failures while clearly reporting the active `engine` label in the UI.
-2. **Added Provider-Agnostic `httpx` LLM Integration:** Instead of locking into a single vendor SDK, `backend/llm_service.py` uses lightweight `httpx` REST calls supporting both Google Gemini and any OpenAI-compatible API (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`).
-3. **Added Exact Character-Span Offset Mapping & Whitespace Normalization:** Beyond a boolean substring check, `verifier.py` returns exact `{start, end}` character indices mapped to the original text (even when whitespace was normalized), powering click-to-locate highlighting and interactive vague-term overlays in the left pane.
-4. **Added a Live Guardrail Self-Test Toggle:** Added `simulate_hallucination_test` (checkbox in the UI) so judges can directly observe the deterministic guardrail catching and downgrading an ungrounded quote instead of taking the safeguard on trust.
-5. **Added Markdown Download & Print-to-PDF Export:** Added client-side `.md` download and print stylesheet support alongside clipboard copy for the draft brief, checklist, and clarification email.
+Run `cd backend && pytest -v`: **`28 / 28 passed`** in **`1.55s`**.
 
----
-
-## Three Major Improvements Planned for Round 3
-
-1. **Multi-Turn Client Reply Tracker (Thread Resolution Engine):** Allows users to paste a client's follow-up email or chat reply into an active brief workspace. Re-runs the LLM + deterministic quote verifier against the new reply, automatically flipping `Missing` and `Unclear` items to `Confirmed` with updated verbatim quotes and displaying scope-clarity progression (e.g., `38% → 85% clear scope`).
-2. **Domain-Specific Scoping Profiles:** Adds selectable project profiles (**General Website**, **E-Commerce Store**, **SaaS MVP**, **Mobile App**) prior to analysis. Tailors the `Missing` decision checks to industry-specific blind spots—such as payment gateway, shipping/tax rules, SKU count, and return policy for e-commerce, or user roles, auth, and integrations for a SaaS MVP.
-3. **Client-Ready PDF Export & Shareable Read-Only Brief:** Exports a clean, formatted PDF brief (or shareable read-only snapshot) containing only `Confirmed` requirements, `To be confirmed` placeholders, the editable deliverables checklist, and prioritized clarification questions—giving users a sign-off-ready document to attach directly to a client email rather than copying raw text.
+- **Input & Guardrail Safety:** blank/whitespace input (`400`), oversized input > `12,000` chars (`422`), non-project chat (`0` invented deliverables), prompt-injection XML delimiter escaping on both `/api/analyze` and `/api/resolve-reply`, fabricated & paraphrased quote rejection, and vague deadline/budget downgrades.
+- **Accuracy & Normalization:** smart quotes (`“ ”`, `’`), en/em dashes (`—`), collapsed whitespace, boundary punctuation, duplicate-phrase span tracking, stacked vague-term overlap deduplication, and `static site + real-time chat` contradiction detection.
+- **Resilience & Hardening:** mocked LLM timeout retry-once exponential backoff, mocked `401` fail-fast, missing-key fallback, per-IP rate limiting (`429` + `Retry-After`), and `/api/resolve-reply` timeout fallback.
+- **Round 3 Modules:** all 4 `domain_profile` missing-check suites (zero invented answers), end-to-end E-Commerce Turn 2 multi-turn resolution raising `clear scope %`, reply-hallucination rejection, ambiguous-reply hold-as-`Unclear`, and compressed URL-hash snapshot round-trip test (`SNAPSHOT_OK codec=d length=533`).
+- **Frontend Production Build:** `npm run build` clean (`272.08 kB` JS / `77.95 kB` gzip).
 
 ---
 
 ## Running Locally
 
-### 1. Backend (FastAPI)
-
 ```bash
+# Terminal 1 — Backend
 cd backend
 python -m venv .venv
-# Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux:
-# source .venv/bin/activate
-
+.\.venv\Scripts\Activate.ps1   # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-# Optional: copy .env.example to .env and add LLM_API_KEY
+# Optional: copy .env.example to .env and add LLM_API_KEY (Gemini or Groq)
 uvicorn main:app --reload --port 8000
-```
 
-Run automated tests:
-
-```bash
-cd backend
-pytest -v
-```
-
-### 2. Frontend (React + Vite)
-
-```bash
+# Terminal 2 — Frontend
 cd frontend
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. In local dev, Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
+Docker:
+```bash
+docker build -t briefready-api ./backend
+docker run -p 8000:8000 --env-file ./backend/.env briefready-api
+```
 
 ---
 
-## Deployment Guide (Zero Sign-In Public Demo)
+## Privacy, Security, Accessibility & Known Limitations
 
-### Backend on Render
-1. Push this repo to GitHub.
-2. On Render, select **New → Blueprint** and point to `render.yaml` (or create a Web Service with `Root Directory: backend`, `Build: pip install -r requirements.txt`, `Start: uvicorn main:app --host 0.0.0.0 --port $PORT`).
-3. Optionally set `LLM_API_KEY` (Gemini or OpenAI-compatible) in Render's Environment tab. Leaving it blank runs the deterministic extractor automatically.
-4. Confirm `https://<your-render-url>/api/health` returns `{"status": "ok"}` in an incognito window.
-
-### Frontend on Vercel
-1. Import the GitHub repo on Vercel with `Root Directory: frontend`.
-2. Add environment variable `VITE_API_URL=https://<your-render-url>`.
-3. Deploy and verify the live URL in an incognito window with zero login required.
+- **Privacy:** Server is 100% stateless (in-memory only; zero database). Active edits, `Recent Briefs` History, and share snapshots stay client-side (`localStorage` and URL `#/share/...` hash).
+- **Security:** `<untrusted_client_request>` / `<untrusted_client_reply>` XML delimiting with embedded closing-tag neutralization, locked CORS origins, per-IP rate limiting (`20 req/min`), `12,000`-char cap, non-root Docker container, and zero API keys in frontend bundles or Git history.
+- **Accessibility:** Semantic `role="tablist"` / `role="tab"` / `role="tabpanel"` / `role="status"` (`aria-live="polite"`), `aria-label`s, `focus-visible` keyboard rings, `Ctrl/⌘+Enter` submit shortcuts, and responsive `Source | Review` mobile toggle.
+- **Known Limitations:** Free-tier Render instances sleep when idle unless kept warm via UptimeRobot (~30–50s cold wake, mitigated with `"Waking up API server..."` UI); transient free-tier Gemini `429`/`503` responses trigger automatic rule-based fallback; very long multi-turn briefs share links use browser `CompressionStream` (fallback: uncompressed base64url JSON); rate-limit buckets reset on container restart.
+- **Roadmap:** Persistent workspace sync (optional encrypted opt-in), Slack/Gmail forward-to-review webhook, team approval comments, and client-facing counter-proposal diffs.
 
 ---
 
-## Responsible Design, Privacy & Tool Disclosures
+## Solo Contribution Statement & Tool Disclosures
 
-- **Stateless processing:** Pasted client messages are processed strictly in memory and are not saved to any backend database. User edits live exclusively in the browser's `localStorage` and can be wiped anytime with **Clear**.
-- **Human-in-the-loop:** BriefReady flags ambiguity and proposes questions, but the user reviews and edits every field before copying or sending.
-- **Libraries & External Services:** React, Vite, Tailwind CSS, Lucide React, FastAPI, Pydantic, Uvicorn, HTTPX, python-dotenv, Pytest; optional external LLM extraction via Google Gemini API or OpenAI-compatible Chat Completions API (only when configured by the deployer).
-- **AI-Assisted Development Disclosure:** In accordance with CodeWarriors India 2026 integrity rules, AI coding assistance was used to help scaffold code, write unit tests, and draft documentation. All architecture decisions, verification logic, tests, and final outputs were reviewed and validated by team **BHARATH BUILDS**.
+- **Solo Developer (`Bharath K` — Team BHARATH BUILDS):** Responsible end-to-end for product concept, system architecture, FastAPI backend, deterministic quote verification engine, domain templates, multi-turn reply resolver, React/Tailwind frontend, client sign-off snapshot & print stylesheet, 28-test pytest suite, Docker/Render/Vercel deployment, and final PDF/README documentation.
+- **External Libraries & APIs:** React 18, Vite 6, Tailwind CSS 3, Lucide React, FastAPI, Pydantic v2, Uvicorn, HTTPX, python-dotenv, Pytest; Google Gemini API (`gemini-3.5-flash-lite`) with optional Groq/OpenAI-compatible support.
+- **AI-Assisted Development Disclosure:** In accordance with CodeWarriors India 2026 integrity rules, AI coding assistance was used during scaffolding, testing, and documentation drafting. All architecture decisions, verification invariants, live testing, and final submissions were reviewed and validated by Bharath K.

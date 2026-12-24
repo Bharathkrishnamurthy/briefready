@@ -150,11 +150,15 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
     raise ValueError("LLM response did not contain a valid JSON object.")
 
 
-async def _call_gemini(text: str, project_name: str | None, api_key: str, model: str) -> dict[str, Any]:
+async def _call_gemini_custom(
+    system_prompt: str,
+    user_content: str,
+    api_key: str,
+    model: str,
+) -> dict[str, Any]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    user_content = wrap_untrusted_request(text, project_name)
     payload = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_content}]}],
         "generationConfig": {
             "temperature": 0.1,
@@ -170,17 +174,20 @@ async def _call_gemini(text: str, project_name: str | None, api_key: str, model:
     return _extract_json_object(raw_text)
 
 
-async def _call_openai_compat(
-    text: str, project_name: str | None, api_key: str, model: str, base_url: str
+async def _call_openai_compat_custom(
+    system_prompt: str,
+    user_content: str,
+    api_key: str,
+    model: str,
+    base_url: str,
 ) -> dict[str, Any]:
     url = base_url.rstrip("/") + "/chat/completions"
-    user_content = wrap_untrusted_request(text, project_name)
     payload = {
         "model": model,
         "temperature": 0.1,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
     }
@@ -192,6 +199,33 @@ async def _call_openai_compat(
         data = resp.json()
     raw_text = data["choices"][0]["message"]["content"]
     return _extract_json_object(raw_text)
+
+
+async def _call_gemini(
+    text: str,
+    project_name: str | None,
+    api_key: str,
+    model: str,
+    domain_label: str | None = None,
+) -> dict[str, Any]:
+    user_content = wrap_untrusted_request(text, project_name)
+    if domain_label:
+        user_content = f"Selected domain profile: {domain_label}\n" + user_content
+    return await _call_gemini_custom(SYSTEM_PROMPT, user_content, api_key, model)
+
+
+async def _call_openai_compat(
+    text: str,
+    project_name: str | None,
+    api_key: str,
+    model: str,
+    base_url: str,
+    domain_label: str | None = None,
+) -> dict[str, Any]:
+    user_content = wrap_untrusted_request(text, project_name)
+    if domain_label:
+        user_content = f"Selected domain profile: {domain_label}\n" + user_content
+    return await _call_openai_compat_custom(SYSTEM_PROMPT, user_content, api_key, model, base_url)
 
 
 def resolve_llm_config() -> tuple[str, str, str, str]:
@@ -222,6 +256,7 @@ async def extract_requirements(
     text: str,
     project_name: str | None = None,
     extraction_mode: str = "auto",
+    domain_label: str | None = None,
 ) -> tuple[dict[str, Any], str, str | None]:
     """
     Returns (raw_extraction_dict, engine_label, fallback_reason).
@@ -261,12 +296,12 @@ async def extract_requirements(
     try:
         if chosen_provider == "gemini":
             result = await _run_with_retry(
-                lambda: _call_gemini(text, project_name, api_key, chosen_model)
+                lambda: _call_gemini(text, project_name, api_key, chosen_model, domain_label)
             )
             return result, f"llm:gemini/{chosen_model}", None
         elif chosen_provider in {"openai", "groq"}:
             result = await _run_with_retry(
-                lambda: _call_openai_compat(text, project_name, api_key, chosen_model, base_url)
+                lambda: _call_openai_compat(text, project_name, api_key, chosen_model, base_url, domain_label)
             )
             return result, f"llm:{chosen_provider}/{chosen_model}", None
         else:

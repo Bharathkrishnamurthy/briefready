@@ -5,6 +5,7 @@ import {
   Copy,
   HelpCircle,
   Info,
+  Layers,
   Mail,
   Plus,
   Quote,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CATEGORY_LABELS } from '../utils/formatters.js';
+import ReplyTracker from './ReplyTracker.jsx';
 
 const STATUS_META = {
   confirmed: {
@@ -51,6 +53,13 @@ export default function ReviewTabs({
   onQuickCopyEmail,
   onResolveRequirement,
   onUndoResolveRequirement,
+  domainProfileLabel,
+  sampleReply,
+  replyHistory,
+  replyLoading,
+  replyError,
+  onSubmitReply,
+  onUndoLastTurn,
 }) {
   const [filter, setFilter] = useState('all');
   const [resolvingId, setResolvingId] = useState(null);
@@ -158,6 +167,20 @@ export default function ReviewTabs({
           </div>
         )}
       </div>
+
+      {/* Multi-Turn Client Reply Tracker (Improvement 1) */}
+      {onSubmitReply && (
+        <ReplyTracker
+          nextTurnNumber={(replyHistory?.length || 0) + 2}
+          sampleReply={sampleReply}
+          domainLabel={domainProfileLabel || 'General Website'}
+          loading={replyLoading}
+          error={replyError}
+          replyHistory={replyHistory || []}
+          onSubmitReply={onSubmitReply}
+          onUndoLastTurn={onUndoLastTurn}
+        />
+      )}
 
       {/* Three-state summary strip */}
       <div className="rounded-xl border border-line bg-[#FCFBF8] p-3.5 space-y-2.5">
@@ -275,6 +298,23 @@ export default function ReviewTabs({
                     <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600">
                       {CATEGORY_LABELS[item.category] || item.category}
                     </span>
+                    {item.domain_badge && (
+                      <span
+                        title={`Added by ${item.domain_badge} scoping template`}
+                        className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800"
+                      >
+                        <Layers className="h-2.5 w-2.5" />
+                        {item.domain_badge}
+                      </span>
+                    )}
+                    {item.resolved_in_turn && (
+                      <span
+                        title={`Verified verbatim in client follow-up Turn ${item.resolved_in_turn}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-900"
+                      >
+                        Turn {item.resolved_in_turn} Reply
+                      </span>
+                    )}
                     {item.original_status && (
                       <span
                         title={item.verification_note || 'Downgraded by deterministic quote guardrail'}
@@ -378,8 +418,21 @@ export default function ReviewTabs({
                   </div>
                 )}
 
-                {/* Quote chip */}
-                {item.source_quote && item.quote_span ? (
+                {/* Quote chip (clicks highlight original source for Turn 1; Turn 2+ reply quotes display inline) */}
+                {item.source_quote && item.resolved_in_turn ? (
+                  <div className="mt-2.5 flex w-full items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 px-2.5 py-2 text-left">
+                    <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-indigo-500" />
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-mono text-[11px] leading-snug text-indigo-950 break-words">
+                        &ldquo;{item.source_quote}&rdquo;
+                      </span>
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                        <ShieldCheck className="h-3 w-3" />
+                        Verified verbatim in Turn {item.resolved_in_turn} client reply
+                      </span>
+                    </div>
+                  </div>
+                ) : item.source_quote && item.quote_span ? (
                   <button
                     type="button"
                     onClick={() => onSelectQuote(item)}

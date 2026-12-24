@@ -11,7 +11,17 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from llm_service import extract_requirements, resolve_llm_config
-from schemas import AnalyzeRequest, AnalyzeResponse, SampleRequest
+from reply_resolver import resolve_client_reply
+from schemas import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    DomainProfileInfo,
+    ResolveReplyRequest,
+    ResolveReplyResponse,
+    SampleRequest,
+    VerificationStats,
+)
+from templates import apply_domain_checks, get_domain_profile, list_domain_profiles
 from verifier import verify_and_assemble
 
 load_dotenv()
@@ -134,6 +144,11 @@ def get_samples() -> list[SampleRequest]:
     return SAMPLES
 
 
+@app.get("/api/profiles", response_model=list[DomainProfileInfo])
+def get_profiles() -> list[dict[str, object]]:
+    return list_domain_profiles()
+
+
 # Lightweight in-memory sliding-window per-IP rate limiter for POST /api/analyze
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_WINDOW_SECONDS = 60.0
@@ -177,10 +192,12 @@ async def analyze_request(payload: AnalyzeRequest, request: Request) -> AnalyzeR
     if not original_text:
         raise HTTPException(status_code=400, detail="Please paste a client project request before analyzing.")
 
+    profile = get_domain_profile(payload.domain_profile)
     raw_data, engine, fallback_reason = await extract_requirements(
         original_text,
         payload.project_name,
         extraction_mode=payload.extraction_mode,
+        domain_label=profile["label"],
     )
 
     requirements, vague_terms, brief_fields, checklist, questions, stats = verify_and_assemble(
@@ -193,6 +210,27 @@ async def analyze_request(payload: AnalyzeRequest, request: Request) -> AnalyzeR
         simulate_hallucination_test=payload.simulate_hallucination_test,
     )
 
+    # Improvement 2: Merge domain-specific Missing checks without inventing answers
+    requirements, checklist, questions, domain_checks_added = apply_domain_checks(
+        original_text=original_text,
+        profile_id=payload.domain_profile,
+        requirements=requirements,
+        checklist=checklist,
+        questions=questions,
+    )
+
+    # Recompute stats after domain checks are merged
+    stats = VerificationStats(
+        total_extracted=len(requirements),
+        confirmed_count=sum(1 for r in requirements if r.status == "confirmed"),
+        unclear_count=sum(1 for r in requirements if r.status == "unclear"),
+        missing_count=sum(1 for r in requirements if r.status == "missing"),
+        quotes_checked=stats.quotes_checked,
+        quotes_verified=stats.quotes_verified,
+        quotes_downgraded=stats.quotes_downgraded,
+        vague_terms_flagged=stats.vague_terms_flagged,
+    )
+
     project_title = (
         payload.project_name.strip()
         if payload.project_name and payload.project_name.strip()
@@ -203,6 +241,9 @@ async def analyze_request(payload: AnalyzeRequest, request: Request) -> AnalyzeR
         request_id=f"br-{uuid.uuid4().hex[:10]}",
         original_text=original_text,
         project_title=project_title,
+        domain_profile=profile["id"],
+        domain_profile_label=profile["label"],
+        domain_checks_added=domain_checks_added,
         engine=engine,
         llm_fallback_reason=fallback_reason,
         analyzed_at=datetime.now(timezone.utc).isoformat(),
@@ -213,4 +254,20 @@ async def analyze_request(payload: AnalyzeRequest, request: Request) -> AnalyzeR
         questions=questions,
         email_subject=f"Quick questions to finalize scope — {project_title}",
         verification_stats=stats,
+    )
+
+
+@app.post("/api/resolve-reply", response_model=ResolveReplyResponse)
+async def resolve_reply_endpoint(payload: ResolveReplyRequest, request: Request) -> ResolveReplyResponse:
+    _enforce_rate_limit(request)
+    reply_text = payload.reply_text.strip()
+    if not reply_text:
+        raise HTTPException(status_code=400, detail="Please paste the client's follow-up reply before resolving.")
+
+    return await resolve_client_reply(
+        original_text=payload.original_text,
+        reply_text=reply_text,
+        current_items=payload.current_items,
+        turn_number=payload.turn_number,
+        extraction_mode=payload.extraction_mode,
     )
