@@ -93,6 +93,7 @@ export default function App() {
   const [signOffOpen, setSignOffOpen] = useState(false);
   const [sharedSnapshot, setSharedSnapshot] = useState(null);
   const [shareError, setShareError] = useState('');
+  const [showDemoStrip, setShowDemoStrip] = useState(true);
 
   const [activeTab, setActiveTab] = useState(initial?.activeTab || 'review');
   const [viewMode, setViewMode] = useState(initial?.analysis ? 'annotated' : 'edit');
@@ -1049,6 +1050,52 @@ export default function App() {
 
       {/* Main Split-Pane Workspace */}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
+        {/* Subtle 2-Min Judge Demo Flow Step Strip */}
+        {showDemoStrip && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/70 bg-white px-3.5 py-2 shadow-sm no-print">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+              <span className="font-semibold text-indigo-900 mr-1">2-Min Demo Flow:</span>
+              {[
+                { label: '1. Pick Profile', done: Boolean(analysis) || domainProfile !== 'general' },
+                { label: '2. Analyze', done: Boolean(analysis) },
+                { label: '3. Reply (Turn 2)', done: replyHistory.length > 0 },
+                {
+                  label: '4. Sign-Off PDF',
+                  done: signOffOpen,
+                  onClick: analysis ? () => setSignOffOpen(true) : undefined,
+                },
+              ].map((step, idx, arr) => (
+                <React.Fragment key={step.label}>
+                  <button
+                    type="button"
+                    disabled={!step.onClick}
+                    onClick={step.onClick}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${
+                      step.done
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : step.onClick
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 cursor-pointer'
+                          : 'border-line bg-[#FAF9F6] text-zinc-600 cursor-default'
+                    }`}
+                  >
+                    {step.done && <Check className="h-2.5 w-2.5" />}
+                    {step.label}
+                  </button>
+                  {idx < arr.length - 1 && <ArrowRight className="h-3 w-3 text-zinc-300" />}
+                </React.Fragment>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowDemoStrip(false)}
+              aria-label="Hide demo flow guide"
+              className="text-[10px] font-medium text-zinc-400 hover:text-zinc-700 transition"
+            >
+              Hide
+            </button>
+          </div>
+        )}
+
         {/* Responsive Source | Review Switcher (< lg / high display scaling) */}
         <div
           role="tablist"
