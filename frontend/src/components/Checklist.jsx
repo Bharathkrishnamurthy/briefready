@@ -103,6 +103,11 @@ export default function Checklist({
             style={{ width: `${progress}%` }}
           />
         </div>
+        {confirmedCount === 0 && (
+          <p className="text-[11px] text-indigo-900 bg-indigo-50/70 border border-indigo-200/60 rounded-lg px-2.5 py-1">
+            Items switch from <em>To be confirmed</em> to <strong>Confirmed</strong> automatically as you apply Turn 2 Reply or resolve cards.
+          </p>
+        )}
       </div>
 
       {/* Add new deliverable */}

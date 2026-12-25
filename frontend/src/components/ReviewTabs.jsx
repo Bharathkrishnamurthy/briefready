@@ -303,11 +303,11 @@ export default function ReviewTabs({
                     </span>
                     {item.domain_badge && (
                       <span
-                        title={`Added by ${item.domain_badge} scoping template`}
+                        title={`Missing check added by the selected ${item.domain_badge.replace(/ Check$/, '')} profile`}
                         className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800"
                       >
                         <Layers className="h-2.5 w-2.5" />
-                        {item.domain_badge}
+                        Checked against {item.domain_badge.replace(/ Check$/, '')} profile
                       </span>
                     )}
                     {item.resolved_in_turn && (

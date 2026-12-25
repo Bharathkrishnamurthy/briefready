@@ -259,10 +259,18 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             m = re.search(pattern, clause, flags=re.IGNORECASE)
             if not m:
                 continue
-            quote = _clean_quote_slice(text, clause) if len(clause) <= 130 else _clean_quote_slice(text, m.group(0))
-            vague_in_clause = _has_blocking_vague(quote)
             fuzzy_list = bool(re.search(r"\b(etc\.?|and more|things like|something like|similar to|maybe|possibly|nice to have|if possible)\b", clause, flags=re.IGNORECASE))
-            status = "unclear" if fuzzy_list or ("basic" in m.group(0).lower()) or (label == "SEO & tracking" and "seo-friendly" in clause.lower()) else "confirmed"
+            # Narrow the quote to the specific feature phrase when comma-separated so sibling cards don't share unrelated vague words
+            narrow_quote = clause
+            for chunk in re.split(r"(?<=[,])\s+|\s+(?:and|with)\s+", clause):
+                if re.search(pattern, chunk, flags=re.IGNORECASE) and len(chunk.strip(" ,.;")) >= 4:
+                    narrow_quote = _clean_quote_slice(text, chunk.strip(" ,.;"))
+                    break
+            else:
+                narrow_quote = _clean_quote_slice(text, clause) if len(clause) <= 130 else _clean_quote_slice(text, m.group(0))
+            quote = narrow_quote
+            status = "unclear" if fuzzy_list or ("basic" in m.group(0).lower()) or (label == "SEO & tracking" and "seo-friendly" in quote.lower()) else "confirmed"
+            card_vague = _find_vague_in_clause(quote) if status == "unclear" else []
             rid = add_req(
                 "features",
                 label,
@@ -273,7 +281,7 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                 ),
                 status,
                 quote,
-                vague_terms=_find_vague_in_clause(m.group(0)) if status == "unclear" else [],
+                vague_terms=card_vague,
                 dedup_key=f"feat:{label}",
             )
             if rid:
@@ -318,14 +326,22 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             break
 
     if vague_time_terms and vague_time_quote:
+        # Keep vague_terms strictly aligned with words present verbatim inside the cited quote
+        terms_in_quote = [t for t in vague_time_terms[:3] if t.lower() in vague_time_quote.lower()]
+        extra_terms = [t for t in vague_time_terms[:3] if t.lower() not in vague_time_quote.lower()]
         joined_terms = " and ".join(f"\"{t}\"" for t in vague_time_terms[:3])
+        extra_note = (
+            f" (Also noted elsewhere in request: {', '.join(repr(t) for t in extra_terms)}.)"
+            if extra_terms
+            else ""
+        )
         add_req(
             "dates",
             f"Unclear timeline ({', '.join(vague_time_terms[:3])})",
-            f"Timeline uses {joined_terms} — no firm calendar date or milestone schedule is confirmed.",
+            f"Timeline uses {joined_terms} — no firm calendar date or milestone schedule is confirmed.{extra_note}",
             "unclear",
             vague_time_quote,
-            vague_terms=vague_time_terms[:3],
+            vague_terms=terms_in_quote,
             dedup_key="date:merged-vague",
         )
 
@@ -402,14 +418,19 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                 if status == "confirmed"
                 else f"Unclear ownership: \"{match_txt[:42]}{'…' if len(match_txt) > 42 else ''}\""
             )
+            detail = (
+                "Responsibility explicitly noted in the request."
+                if status == "confirmed"
+                else (
+                    "Content delivery date not set — client said they will share it \"later\"."
+                    if "later" in match_txt.lower()
+                    else f"Phrase \"{match_txt}\" leaves handoff timing or responsibility boundary unsettled."
+                )
+            )
             add_req(
                 "responsibilities",
                 title,
-                (
-                    "Responsibility explicitly noted in the request."
-                    if status == "confirmed"
-                    else f"Phrase \"{match_txt}\" leaves handoff timing or responsibility boundary unsettled."
-                ),
+                detail,
                 status,
                 quote,
                 vague_terms=_find_vague_in_clause(match_txt) if status == "unclear" else [],
