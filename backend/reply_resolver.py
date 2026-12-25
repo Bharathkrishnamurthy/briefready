@@ -71,17 +71,17 @@ _TOPIC_PATTERNS: list[tuple[list[str], list[str]]] = [
     (["push notification", "fcm", "apns"], [r"\bpush\s+notifications?\b", r"\bfcm\b", r"\bapns\b", r"\bfirebase\s+cloud\b"]),
     (["offline", "sync"], [r"\boffline\b", r"\bonline[- ]only\b", r"\bsync(?:ing)?\b"]),
     (["app store", "play store", "play console", "release ownership", "apple developer"], [r"\bapp\s+store\b", r"\bplay\s+(?:store|console)\b", r"\bapple\s+developer\b", r"\breview\s+ownership\b", r"\btestflight\b"]),
-    (["cms", "self-editing", "blog"], [r"\bcms\b", r"\bsanity\b", r"\bstrapi\b", r"\bcontentful\b", r"\bwordpress\b", r"\bwebflow\b", r"\bno\s+cms\b", r"\bstatic\b"]),
-    (["page", "screen", "sitemap", "deliverable", "online store", "website"], [r"\b\d+\s*pages?\b", r"\b\d+\s*screens?\b", r"\bhome,\s*about\b", r"\bsitemap\b", r"\bdeliverables?\b"]),
-    (["responsive", "browser", "accessibility", "wcag"], [r"\bwcag\b", r"\baccessibility\b", r"\bresponsive\b", r"\bios\s*/\s*android\b", r"\bmobile\s+testing\b"]),
-    (["timeline", "deadline", "launch date", "date", "festive", "next week", "asap", "quickly", "soon"], [r"\b\d{4}-\d{2}-\d{2}\b", r"\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}\b", r"\bin\s+\d+\s+(?:weeks?|days?|months?)\b"]),
+    (["cms", "self-editing"], [r"\bcms\b", r"\bsanity\b", r"\bstrapi\b", r"\bcontentful\b", r"\bwordpress\b", r"\bwebflow\b", r"\bno\s+cms\b"]),
+    (["page count", "sitemap", "exact pages", "deliverable", "online store", "website"], [r"\b\d+\s*pages?\b", r"\b\d+\s*screens?\b", r"\bhome,\s*about\b", r"\bsitemap\b", r"\bdeliverables?\b"]),
+    (["responsive", "browser", "device", "accessibility", "wcag"], [r"\bwcag\b", r"\baccessibility\b", r"\bresponsive\b", r"\bios\s*/\s*android\b", r"\bmobile\s+testing\b"]),
+    (["timeline", "deadline", "launch date", "quickly", "asap", "soon", "festive", "next week"], [r"\b\d{4}-\d{2}-\d{2}\b", r"\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}\b", r"\bin\s+\d+\s+(?:weeks?|days?|months?)\b"]),
     (["budget", "price", "cost", "fee", "affordable", "cheap", "flexible"], [r"(?:₹|rs\.?\s*|inr\s*|[$€£])\s?\d[\d,]*(?:\.\d+)?\s*(?:k|l|lakh|lakhs)?", r"\b\d[\d,]*\s*(?:usd|inr|eur|gbp)\b", r"\bfixed\s+fee\b", r"\bfixed\s+budget\b"]),
-    (["ownership", "asset", "photo", "copy", "logo", "domain", "content", "responsibilit", "later"], [r"\b(?:we(?:'ll|\s+will)|client\s+will|our\s+team\s+will)\s+(?:provide|send|share|supply|handle|own)\b", r"\bproduct\s+photos\b", r"\bfinal\s+copy\b", r"\bbrand\s+logo\b", r"\bdomain\b"]),
-    (["done", "acceptance", "sign-off", "sign off", "criteria"], [r"\blighthouse\b", r"\bsign[- ]?off\b", r"\buat\b", r"\bacceptance\b", r"\bzero\s+critical\s+bugs?\b", r"\bmobile\s+testing\b"]),
-    (["seo", "tracking", "meta"], [r"\bseo\b", r"\bmeta\s+tags?\b", r"\bsitemap\b", r"\bga4\b", r"\bschema\b"]),
+    (["ownership", "asset", "photo", "content", "copy", "logo", "domain", "responsibilit"], [r"\b(?:we(?:'ll|\s+will)|client\s+will|our\s+team\s+will)\s+(?:provide|send|share|supply|handle|own)\b", r"\bproduct\s+photos\b", r"\bfinal\s+copy\b", r"\bbrand\s+logo\b", r"\bdomain\s+(?:login|credentials?)\b"]),
+    (["done", "acceptance", "sign-off", "sign off", "criteria"], [r"\blighthouse\b", r"\bsign[- ]?off\b", r"\buat\b", r"\bacceptance\b", r"\bzero\s+critical\s+bugs?\b"]),
+    (["seo", "tracking", "meta"], [r"\bseo\b", r"\bmeta\s+tags?\b", r"\bga4\b", r"\bkeyword\b", r"\bschema\b"]),
     (["fast", "performance", "speed", "load"], [r"\blighthouse\b", r"\b\d+(?:\.\d+)?\s*(?:s|sec|seconds?|ms)\b", r"\bcore\s+web\s+vitals\b", r"\bperformance\b"]),
     (["style", "sleek", "modern", "clean", "reference", "design"], [r"\breference\b", r"\bexample[s]?\b", r"\bfigma\b", r"\bhttps?://", r"\bbrand\s+guidelines\b"]),
-    (["tech stack", "platform", "hosting", "constraint", "setup"], [r"\bshopify\b", r"\bwoocommerce\b", r"\bnext\.?js\b", r"\breact\b", r"\bwordpress\b", r"\bvercel\b", r"\bfastapi\b", r"\breact\s+native\b", r"\bflutter\b", r"\bhosted\s+on\b"]),
+    (["tech stack", "platform", "hosting", "constraint", "setup"], [r"\bshopify\b", r"\bwoocommerce\b", r"\bnext\.?js\b", r"\breact\b", r"\bwordpress\b", r"\bvercel\b", r"\bfastapi\b", r"\breact\s+native\b", r"\bflutter\b", r"\bsanity\b", r"\bstrapi\b", r"\bhosted\s+on\b"]),
 ]
 
 _AMBIGUOUS_DEFERRAL_RE = re.compile(
@@ -131,7 +131,8 @@ def resolve_reply_deterministic(
     matched_clauses: set[str] = set()
 
     for item in open_items:
-        haystack = f"{item.title} {item.category} {item.detail}".lower()
+        # Match strictly against title + category (never detail text, which prevents cross-topic false positives like "pages" inside SEO)
+        haystack = f"{item.title} {item.category}".lower()
         # Collect candidate regexes whose topic matches this open item
         candidate_patterns: list[str] = []
         for topic_keys, reply_pats in _TOPIC_PATTERNS:
@@ -150,20 +151,40 @@ def resolve_reply_deterministic(
         if not best_clause:
             continue
 
+        # Partial-coverage honesty guards (do NOT overclaim Confirmed when only half the item is answered!)
+        title_low = item.title.lower()
+        is_partial = False
+        partial_reason = ""
+        if "tech stack" in title_low or "hosting" in title_low:
+            has_framework_or_host = bool(
+                re.search(r"\b(next\.?js|react|vue|svelte|angular|wordpress|webflow|shopify|vercel|netlify|aws|render|hosting)\b", best_clause, flags=re.IGNORECASE)
+            )
+            if not has_framework_or_host:
+                is_partial = True
+                partial_reason = "CMS is named, but frontend framework and hosting are still unstated."
+        elif "accessibility" in title_low or "wcag" in title_low:
+            has_a11y = bool(re.search(r"\b(wcag|accessibility|a11y|screen\s+reader)\b", best_clause, flags=re.IGNORECASE))
+            if not has_a11y:
+                is_partial = True
+                partial_reason = "Mobile testing is confirmed, but accessibility (WCAG) baseline is still unstated."
+
         is_still_fuzzy = bool(_AMBIGUOUS_DEFERRAL_RE.search(best_clause))
         # Allow "we'll send ... by YYYY-MM-DD" even though "send" appears
         if is_still_fuzzy and re.search(r"\b\d{4}-\d{2}-\d{2}\b", best_clause) and not re.search(r"\b(?:tbd|tbc|maybe|flexible|affordable)\b", best_clause, flags=re.IGNORECASE):
             is_still_fuzzy = False
 
         matched_clauses.add(best_clause)
+        stays_unclear = is_still_fuzzy or is_partial
         updates.append(
             {
                 "item_id": item.id,
-                "new_status": "unclear" if is_still_fuzzy else "confirmed",
+                "new_status": "unclear" if stays_unclear else "confirmed",
                 "resolved_answer": best_clause if len(best_clause) <= 140 else best_clause[:137] + "...",
                 "source_quote": best_clause,
                 "reason": (
-                    "Client addressed this item, but wording remains partially ambiguous."
+                    partial_reason
+                    if is_partial
+                    else "Client addressed this item, but wording remains partially ambiguous."
                     if is_still_fuzzy
                     else "Concrete answer cited verbatim from client reply."
                 ),
@@ -279,7 +300,8 @@ async def resolve_client_reply(
 
         quotes_verified += 1
         final_status = proposed_status
-        note = f"Verified verbatim in Turn {turn_number} reply."
+        raw_reason = str(raw_u.get("reason") or "").strip()
+        note = raw_reason if (final_status == "unclear" and raw_reason) else f"Verified verbatim in Turn {turn_number} reply."
         # Enforce epistemic honesty: do not flip firm categories to Confirmed if reply quote is still ambiguous/deferred
         if final_status == "confirmed" and _AMBIGUOUS_DEFERRAL_RE.search(matched_q):
             has_iso_date = bool(re.search(r"\b\d{4}-\d{2}-\d{2}\b", matched_q))
