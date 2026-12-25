@@ -451,7 +451,12 @@ def verify_and_assemble(
         quotes_verified += 1
         used_req_spans.add((span.start, span.end))
         blocking_terms = _blocking_vague_terms_in_quote(matched_quote)
-        merged_vague = list(dict.fromkeys([*item_vague_terms, *blocking_terms]))
+        # Preserve card-specific vague_terms on already-classified 'unclear' items so sibling cards
+        # don't inherit unrelated words from the same sentence (e.g., "modern" on a timeline card).
+        if intended_status == "unclear" and item_vague_terms:
+            merged_vague = list(dict.fromkeys(item_vague_terms))
+        else:
+            merged_vague = list(dict.fromkeys([*item_vague_terms, *blocking_terms]))
 
         final_status = intended_status
         orig_status: str | None = None

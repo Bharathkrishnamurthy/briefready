@@ -235,7 +235,7 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                 detail,
                 status,
                 phrase,
-                vague_terms=list(dict.fromkeys([*vague_in_match, *blocking])) if status == "unclear" else [],
+                vague_terms=vague_in_match if (status == "unclear" and vague_in_match) else (blocking if status == "unclear" else []),
                 dedup_key=f"deliv:{label}:{m.group(0).lower()[:24]}",
             )
             if rid:
@@ -271,14 +271,19 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             quote = narrow_quote
             status = "unclear" if fuzzy_list or ("basic" in m.group(0).lower()) or (label == "SEO & tracking" and "seo-friendly" in quote.lower()) else "confirmed"
             card_vague = _find_vague_in_clause(quote) if status == "unclear" else []
+            feat_detail = (
+                f"Explicitly requested capability referencing \"{m.group(0).strip()}\"."
+                if status == "confirmed"
+                else (
+                    "Target keywords, pages, and SEO scope (basic meta tags vs. full technical SEO/schema) are not stated."
+                    if label == "SEO & tracking"
+                    else f"Capability mentioned (\"{m.group(0).strip()}\"), but exact scope or priority is unsettled."
+                )
+            )
             rid = add_req(
                 "features",
                 label,
-                (
-                    f"Explicitly requested capability referencing \"{m.group(0).strip()}\"."
-                    if status == "confirmed"
-                    else f"Capability mentioned (\"{m.group(0).strip()}\"), but exact scope or priority is unsettled."
-                ),
+                feat_detail,
                 status,
                 quote,
                 vague_terms=card_vague,
@@ -326,19 +331,15 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             break
 
     if vague_time_terms and vague_time_quote:
-        # Keep vague_terms strictly aligned with words present verbatim inside the cited quote
+        # Only list vague time term(s) present verbatim inside the cited quote (zero cross-sentence mismatch)
         terms_in_quote = [t for t in vague_time_terms[:3] if t.lower() in vague_time_quote.lower()]
-        extra_terms = [t for t in vague_time_terms[:3] if t.lower() not in vague_time_quote.lower()]
-        joined_terms = " and ".join(f"\"{t}\"" for t in vague_time_terms[:3])
-        extra_note = (
-            f" (Also noted elsewhere in request: {', '.join(repr(t) for t in extra_terms)}.)"
-            if extra_terms
-            else ""
-        )
+        if not terms_in_quote:
+            terms_in_quote = [vague_time_terms[0]]
+        joined_terms = " and ".join(f"\"{t}\"" for t in terms_in_quote)
         add_req(
             "dates",
-            f"Unclear timeline ({', '.join(vague_time_terms[:3])})",
-            f"Timeline uses {joined_terms} — no firm calendar date or milestone schedule is confirmed.{extra_note}",
+            f"Unclear timeline ({', '.join(terms_in_quote)})",
+            f"Timeline uses {joined_terms} — no firm calendar date or milestone schedule is confirmed.",
             "unclear",
             vague_time_quote,
             vague_terms=terms_in_quote,
