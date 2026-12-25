@@ -83,9 +83,10 @@ export default function ReviewTabs({
     return requirements.filter((r) => r.status === filter);
   }, [requirements, filter]);
 
-  const confCount = stats?.confirmed_count || 0;
-  const uncCount = stats?.unclear_count || 0;
-  const missCount = stats?.missing_count || 0;
+  // Single source of truth: always compute header counts directly from rendered requirements array
+  const confCount = requirements.filter((r) => r.status === 'confirmed').length;
+  const uncCount = requirements.filter((r) => r.status === 'unclear').length;
+  const missCount = requirements.filter((r) => r.status === 'missing').length;
   const rawTotal = confCount + uncCount + missCount;
   const total = Math.max(1, rawTotal);
   const confPct = rawTotal > 0 ? Math.round((confCount / total) * 100) : 0;

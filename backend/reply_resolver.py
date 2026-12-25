@@ -151,40 +151,20 @@ def resolve_reply_deterministic(
         if not best_clause:
             continue
 
-        # Partial-coverage honesty guards (do NOT overclaim Confirmed when only half the item is answered!)
-        title_low = item.title.lower()
-        is_partial = False
-        partial_reason = ""
-        if "tech stack" in title_low or "hosting" in title_low:
-            has_framework_or_host = bool(
-                re.search(r"\b(next\.?js|react|vue|svelte|angular|wordpress|webflow|shopify|vercel|netlify|aws|render|hosting)\b", best_clause, flags=re.IGNORECASE)
-            )
-            if not has_framework_or_host:
-                is_partial = True
-                partial_reason = "CMS is named, but frontend framework and hosting are still unstated."
-        elif "accessibility" in title_low or "wcag" in title_low:
-            has_a11y = bool(re.search(r"\b(wcag|accessibility|a11y|screen\s+reader)\b", best_clause, flags=re.IGNORECASE))
-            if not has_a11y:
-                is_partial = True
-                partial_reason = "Mobile testing is confirmed, but accessibility (WCAG) baseline is still unstated."
-
         is_still_fuzzy = bool(_AMBIGUOUS_DEFERRAL_RE.search(best_clause))
         # Allow "we'll send ... by YYYY-MM-DD" even though "send" appears
         if is_still_fuzzy and re.search(r"\b\d{4}-\d{2}-\d{2}\b", best_clause) and not re.search(r"\b(?:tbd|tbc|maybe|flexible|affordable)\b", best_clause, flags=re.IGNORECASE):
             is_still_fuzzy = False
 
         matched_clauses.add(best_clause)
-        stays_unclear = is_still_fuzzy or is_partial
         updates.append(
             {
                 "item_id": item.id,
-                "new_status": "unclear" if stays_unclear else "confirmed",
+                "new_status": "unclear" if is_still_fuzzy else "confirmed",
                 "resolved_answer": best_clause if len(best_clause) <= 140 else best_clause[:137] + "...",
                 "source_quote": best_clause,
                 "reason": (
-                    partial_reason
-                    if is_partial
-                    else "Client addressed this item, but wording remains partially ambiguous."
+                    "Client addressed this item, but wording remains partially ambiguous."
                     if is_still_fuzzy
                     else "Concrete answer cited verbatim from client reply."
                 ),
@@ -302,6 +282,40 @@ async def resolve_client_reply(
         final_status = proposed_status
         raw_reason = str(raw_u.get("reason") or "").strip()
         note = raw_reason if (final_status == "unclear" and raw_reason) else f"Verified verbatim in Turn {turn_number} reply."
+
+        # Universal post-LLM AND post-fallback partial-coverage honesty guards
+        # so NEITHER Gemini nor deterministic fallback can falsely Confirm partial answers.
+        title_low = item.title.lower()
+        if final_status == "confirmed":
+            if "tech stack" in title_low or "hosting" in title_low:
+                has_framework_or_host = bool(
+                    re.search(
+                        r"\b(next\.?js|react|vue|svelte|angular|wordpress|webflow|shopify|vercel|netlify|aws|render|hosting)\b",
+                        matched_q,
+                        flags=re.IGNORECASE,
+                    )
+                )
+                if not has_framework_or_host:
+                    final_status = "unclear"
+                    quotes_downgraded += 1
+                    note = "CMS is named, but frontend framework and hosting are still unstated."
+            elif "accessibility" in title_low or "wcag" in title_low:
+                has_a11y = bool(
+                    re.search(r"\b(wcag|accessibility|a11y|screen\s+reader)\b", matched_q, flags=re.IGNORECASE)
+                )
+                if not has_a11y:
+                    final_status = "unclear"
+                    quotes_downgraded += 1
+                    note = "Mobile testing is confirmed, but accessibility (WCAG) baseline is still unstated."
+            elif any(w in title_low for w in ("modern website", "sleek", "clean website", "minimal website")):
+                has_design_ref = bool(
+                    re.search(r"\b(reference|example|figma|brand\s+guidelines?|design\s+system|color|font|style|https?://)\b", matched_q, flags=re.IGNORECASE)
+                )
+                if not has_design_ref:
+                    final_status = "unclear"
+                    quotes_downgraded += 1
+                    note = "Page count is confirmed, but visual style ('modern') still needs references or brand guidelines."
+
         # Enforce epistemic honesty: do not flip firm categories to Confirmed if reply quote is still ambiguous/deferred
         if final_status == "confirmed" and _AMBIGUOUS_DEFERRAL_RE.search(matched_q):
             has_iso_date = bool(re.search(r"\b\d{4}-\d{2}-\d{2}\b", matched_q))

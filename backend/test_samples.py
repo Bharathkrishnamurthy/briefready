@@ -596,3 +596,36 @@ def test_resolve_reply_timeout_falls_back_cleanly(monkeypatch: pytest.MonkeyPatc
     assert body["engine"] == "deterministic-fallback"
     assert "ReadTimeout" in (body["llm_fallback_reason"] or "")
     assert body["confirmed_delta"] == 1
+
+
+def test_resolve_reply_holds_partial_platform_wcag_and_modern_style_unclear() -> None:
+    from templates import get_domain_profile
+
+    orig = SAMPLES[0].text
+    reply = get_domain_profile("general")["sample_reply"]
+    t1 = client.post(
+        "/api/analyze",
+        json={"text": orig, "domain_profile": "general", "extraction_mode": "deterministic"},
+    ).json()
+    t2 = client.post(
+        "/api/resolve-reply",
+        json={
+            "original_text": orig,
+            "reply_text": reply,
+            "current_items": t1["requirements"],
+            "turn_number": 2,
+            "domain_profile": "general",
+            "extraction_mode": "deterministic",
+        },
+    ).json()
+    by_title = {u["title"].lower(): u for u in t2["resolved_updates"]}
+    # Must stay Unclear (partial answers — zero overclaiming!)
+    assert by_title["platform, tech stack & hosting constraints"]["new_status"] == "unclear"
+    assert by_title["browser, device & accessibility baseline"]["new_status"] == "unclear"
+    assert by_title["modern website"]["new_status"] == "unclear"
+    # Directly answered items flip to Confirmed
+    assert by_title["exact page count & sitemap"]["new_status"] == "confirmed"
+    assert by_title["cms & self-editing needs"]["new_status"] == "confirmed"
+    assert by_title["unclear budget expectation"]["new_status"] == "confirmed"
+    assert by_title["definition of done & sign-off criteria"]["new_status"] == "confirmed"
+    assert t2["confirmed_delta"] == 6
