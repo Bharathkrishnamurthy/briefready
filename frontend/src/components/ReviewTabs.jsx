@@ -56,6 +56,7 @@ export default function ReviewTabs({
   domainProfileLabel,
   sampleReply,
   replyHistory,
+  activeReplyHighlight,
   replyLoading,
   replyError,
   onSubmitReply,
@@ -181,6 +182,7 @@ export default function ReviewTabs({
           loading={replyLoading}
           error={replyError}
           replyHistory={replyHistory || []}
+          activeReplyHighlight={activeReplyHighlight}
           onSubmitReply={onSubmitReply}
           onUndoLastTurn={onUndoLastTurn}
         />
@@ -238,13 +240,13 @@ export default function ReviewTabs({
         </div>
       </div>
 
-      {/* Filter pills */}
+      {/* Filter pills — derived from same rendered requirements array */}
       <div className="flex flex-wrap items-center gap-1.5 no-print">
         {[
-          { key: 'all', label: `All (${requirements.length})` },
-          { key: 'confirmed', label: `Confirmed (${stats?.confirmed_count || 0})` },
-          { key: 'unclear', label: `Unclear (${stats?.unclear_count || 0})` },
-          { key: 'missing', label: `Missing (${stats?.missing_count || 0})` },
+          { key: 'all', label: `All (${rawTotal})` },
+          { key: 'confirmed', label: `Confirmed (${confCount})` },
+          { key: 'unclear', label: `Unclear (${uncCount})` },
+          { key: 'missing', label: `Missing (${missCount})` },
         ].map((pill) => (
           <button
             key={pill.key}
@@ -422,20 +424,25 @@ export default function ReviewTabs({
                   </div>
                 )}
 
-                {/* Quote chip (clicks highlight original source for Turn 1; Turn 2+ reply quotes display inline) */}
+                {/* Quote chip (Turn 1 locates in Client Request; Turn 2+ locates & highlights inside Reply Tracker) */}
                 {item.source_quote && item.resolved_in_turn ? (
-                  <div className="mt-2.5 flex w-full items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 px-2.5 py-2 text-left">
-                    <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-indigo-500" />
+                  <button
+                    type="button"
+                    onClick={() => onSelectQuote(item)}
+                    className="mt-2.5 flex w-full items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 px-2.5 py-2 text-left hover:border-indigo-400 hover:bg-indigo-50/80 transition group"
+                    title={`Click to highlight this exact quote inside the Turn ${item.resolved_in_turn} client reply`}
+                  >
+                    <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-indigo-500 group-hover:text-indigo-700" />
                     <div className="min-w-0 flex-1">
                       <span className="block font-mono text-[11px] leading-snug text-indigo-950 break-words">
                         &ldquo;{item.source_quote}&rdquo;
                       </span>
                       <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
                         <ShieldCheck className="h-3 w-3" />
-                        Verified verbatim in Turn {item.resolved_in_turn} client reply
+                        Verified verbatim in Turn {item.resolved_in_turn} reply · click to locate
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ) : item.source_quote && item.quote_span ? (
                   <button
                     type="button"
@@ -454,10 +461,36 @@ export default function ReviewTabs({
                       </span>
                     </div>
                   </button>
-                ) : (
+                ) : !item.reply_quote ? (
                   <div className="mt-2 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 px-2.5 py-1.5 text-[11px] text-rose-700">
                     {item.verification_note || 'No verbatim source quote — marked To be confirmed.'}
                   </div>
+                ) : null}
+
+                {/* Partial-coverage Turn 2+ reply quote chip (for items held Unclear) */}
+                {item.reply_quote && item.reply_turn && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectQuote(item, {
+                        turnNumber: item.reply_turn,
+                        quote_span: item.reply_quote_span,
+                      })
+                    }
+                    className="mt-2 flex w-full items-start gap-2 rounded-lg border border-amber-300/80 bg-amber-50/50 px-2.5 py-2 text-left hover:border-amber-400 hover:bg-amber-50 transition"
+                    title={`Click to highlight this Turn ${item.reply_turn} partial reply quote`}
+                  >
+                    <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-mono text-[11px] leading-snug text-amber-950 break-words">
+                        &ldquo;{item.reply_quote}&rdquo;
+                      </span>
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-800">
+                        <AlertTriangle className="h-3 w-3" />
+                        Turn {item.reply_turn} partial quote (kept Unclear) · click to locate
+                      </span>
+                    </div>
+                  </button>
                 )}
 
                 {/* Vague terms pills */}

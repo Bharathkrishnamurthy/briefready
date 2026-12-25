@@ -239,14 +239,63 @@ def test_guardrail_downgrades_confirmed_vague_deadline_to_unclear() -> None:
     assert stats.quotes_downgraded == 2
 
 
-def test_normalization_smart_quotes_dashes_whitespace_and_punctuation() -> None:
+def test_normalization_smart_quotes_dashes_whitespace_only() -> None:
     source = "We\u2019ll deliver \u201cPhase 1\u201d \u2014 a  5-page\nmarketing   site!"
-    # Smart quotes & em-dash replaced with ASCII + collapsed whitespace + dropped trailing '!'
-    matched, span, mode = find_verbatim_span(source, "We'll deliver \"Phase 1\" - a 5-page marketing site")
+    # Smart quotes & em-dash replaced with ASCII + collapsed whitespace (punctuation preserved!)
+    matched, span, mode = find_verbatim_span(source, "We'll deliver \"Phase 1\" - a 5-page marketing site!")
     assert mode in {"whitespace_normalized", "normalized"}
     assert span is not None
     assert matched == source[span.start : span.end]
     assert "\u2019" in matched and "\u2014" in matched
+    # Altered punctuation ('.' or '?' instead of '!', or dropped hyphen) must be rejected
+    _, _, punct_mode = find_verbatim_span(source, "We'll deliver \"Phase 1\" - a 5-page marketing site?")
+    assert punct_mode == "none"
+    _, _, punct_mode2 = find_verbatim_span(source, "We'll deliver \"Phase 1\" - a 5 page marketing site!")
+    assert punct_mode2 == "none"
+
+
+def test_billing_quote_word_and_punctuation_mismatch_rejected() -> None:
+    source = SAMPLES[2].text  # contains: "basic billing integration (Stripe)."
+    matched, span, mode = find_verbatim_span(source, "basic billing integration (Stripe)")
+    assert mode == "exact" and span is not None
+    assert matched == source[span.start : span.end]
+    # Paraphrased preposition ("with Stripe" instead of "(Stripe)") must be rejected
+    bad_q, bad_span, bad_mode = find_verbatim_span(source, "basic billing integration with Stripe.")
+    assert bad_mode == "none" and bad_q is None and bad_span is None
+
+
+def test_quarter_date_stays_unclear_consistently() -> None:
+    saas_resp = client.post(
+        "/api/analyze",
+        json={"text": SAMPLES[2].text, "domain_profile": "saas", "extraction_mode": "deterministic"},
+    )
+    assert saas_resp.status_code == 200
+    data = saas_resp.json()
+    date_items = [r for r in data["requirements"] if r["category"] == "dates"]
+    assert len(date_items) >= 1
+    assert all(r["status"] == "unclear" for r in date_items)
+    assert any("Q1 2027" in (r["source_quote"] or "") for r in date_items)
+    assert any("q1 2027" in v["term"].lower() for v in data["vague_terms"])
+    # Even if an LLM marks "Target launch is Q1 2027." as confirmed, verifier downgrades it to unclear
+    reqs, *_ = verify_and_assemble(
+        original_text=SAMPLES[2].text,
+        raw_requirements=[
+            {
+                "id": "q-date-1",
+                "category": "dates",
+                "title": "Target launch date",
+                "detail": "LLM claimed Q1 2027 is confirmed.",
+                "status": "confirmed",
+                "source_quote": "Target launch is Q1 2027.",
+            }
+        ],
+        raw_vague_terms=None,
+        raw_brief_fields=None,
+        raw_checklist=None,
+        raw_questions=None,
+    )
+    assert reqs[0].status == "unclear"
+    assert reqs[0].original_status == "confirmed"
 
 
 def test_duplicate_phrase_spans_track_distinct_occurrences() -> None:
@@ -387,12 +436,12 @@ def test_profiles_endpoint_returns_all_four_domains() -> None:
 
 def test_domain_profiles_add_missing_checks_without_inventing_answers() -> None:
     cases = [
-        ("ecommerce", "We want an online store selling handmade candles.", "E-Commerce Check", "payment gateway"),
-        ("saas", "Build a SaaS MVP dashboard for project teams.", "SaaS MVP Check", "multi-tenancy"),
-        ("mobile", "Need a mobile app for a dental clinic.", "Mobile App Check", "offline"),
-        ("general", "Need a website for our studio.", "General Website Check", "cms"),
+        ("ecommerce", "We want an online store selling handmade candles.", "E-Commerce Check", "payment gateway", ["multi-tenancy", "rbac", "play store"]),
+        ("saas", "Build a SaaS MVP dashboard for project teams.", "SaaS MVP Check", "multi-tenancy", ["shipping", "gst", "sku", "return", "inventory"]),
+        ("mobile", "Need a mobile app for a dental clinic.", "Mobile App Check", "offline", ["shipping", "gst", "sku", "multi-tenancy"]),
+        ("general", "Need a website for our studio.", "General Website Check", "cms", ["shipping", "gst", "sku", "multi-tenancy", "play store"]),
     ]
-    for profile_id, prompt, expected_badge, expected_keyword in cases:
+    for profile_id, prompt, expected_badge, expected_keyword, forbidden_keywords in cases:
         resp = client.post(
             "/api/analyze",
             json={"text": prompt, "domain_profile": profile_id, "extraction_mode": "deterministic"},
@@ -406,6 +455,8 @@ def test_domain_profiles_add_missing_checks_without_inventing_answers() -> None:
         assert all(r["source_quote"] is None for r in domain_reqs)
         assert all(r["domain_badge"] == expected_badge for r in domain_reqs)
         assert any(expected_keyword in r["title"].lower() for r in domain_reqs), f"{profile_id}: {domain_reqs}"
+        for bad_kw in forbidden_keywords:
+            assert all(bad_kw not in r["title"].lower() for r in domain_reqs), f"Cross-profile leak ({bad_kw}) in {profile_id}"
 
 
 def test_static_site_with_realtime_chat_flags_contradiction() -> None:
@@ -629,3 +680,83 @@ def test_resolve_reply_holds_partial_platform_wcag_and_modern_style_unclear() ->
     assert by_title["unclear budget expectation"]["new_status"] == "confirmed"
     assert by_title["definition of done & sign-off criteria"]["new_status"] == "confirmed"
     assert t2["confirmed_delta"] == 6
+
+
+def test_resolve_reply_llm_cannot_overclaim_platform_from_cms_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import reply_resolver
+
+    open_item = [
+        {
+            "id": "req-plat",
+            "category": "constraints",
+            "title": "Platform, tech stack & hosting constraints",
+            "detail": "Missing",
+            "status": "missing",
+        }
+    ]
+
+    async def fake_llm_cms_only(*_args, **_kwargs):
+        return {
+            "updates": [
+                {
+                    "item_id": "req-plat",
+                    "new_status": "confirmed",
+                    "resolved_answer": "Sanity CMS",
+                    "source_quote": "We need a CMS (Sanity) so our team can edit blog posts.",
+                }
+            ],
+            "new_scope_items": [],
+        }
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "AQ.MOCK_KEY")
+    monkeypatch.setattr(reply_resolver, "_call_gemini_custom", fake_llm_cms_only)
+
+    resp_cms = client.post(
+        "/api/resolve-reply",
+        json={
+            "original_text": "Need a modern website.",
+            "reply_text": "We need a CMS (Sanity) so our team can edit blog posts.",
+            "current_items": open_item,
+            "turn_number": 2,
+            "domain_profile": "general",
+            "extraction_mode": "auto",
+        },
+    )
+    assert resp_cms.status_code == 200
+    upd_cms = resp_cms.json()["resolved_updates"][0]
+    assert upd_cms["quote_verified"] is True
+    assert upd_cms["new_status"] == "unclear"
+    assert "framework and hosting" in upd_cms["verification_note"].lower()
+
+    async def fake_llm_with_framework(*_args, **_kwargs):
+        return {
+            "updates": [
+                {
+                    "item_id": "req-plat",
+                    "new_status": "confirmed",
+                    "resolved_answer": "Next.js hosted on Vercel",
+                    "source_quote": "Build with Next.js and host on Vercel.",
+                }
+            ],
+            "new_scope_items": [],
+        }
+
+    monkeypatch.setattr(reply_resolver, "_call_gemini_custom", fake_llm_with_framework)
+    resp_fw = client.post(
+        "/api/resolve-reply",
+        json={
+            "original_text": "Need a modern website.",
+            "reply_text": "Build with Next.js and host on Vercel.",
+            "current_items": open_item,
+            "turn_number": 2,
+            "domain_profile": "general",
+            "extraction_mode": "auto",
+        },
+    )
+    assert resp_fw.status_code == 200
+    upd_fw = resp_fw.json()["resolved_updates"][0]
+    assert upd_fw["quote_verified"] is True
+    assert upd_fw["new_status"] == "confirmed"

@@ -40,9 +40,9 @@ _DATE_PATTERNS = [
     r"\b\d{4}-\d{2}-\d{2}\b",
     r"\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*(?:\s+\d{4})?)\b",
     r"\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b",
-    r"\b(?:by|before|within|in)\s+(?:\d+\s+(?:day|week|month)s?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|q[1-4](?:\s+\d{4})?|end\s+of\s+(?:the\s+)?(?:week|month|year)|eod|eow)\b",
-    r"\b(?:deadline|launch\s+date|go[- ]live|due)\s*(?:is|:)?\s*[^.,;\n]{2,32}",
-    r"\b(?:asap|as soon as possible|quickly|soon|urgent(?:ly)?|tight deadline|fast turnaround|next week-?ish|next week|before\s+(?:the\s+)?(?:festive|holiday|christmas|diwali|new\s+year|summer|winter)\s*(?:season|rush)?|shortly|whenever\s+(?:you\s+)?(?:can|ready|possible))\b",
+    r"\b(?:by|before|within|in)\s+(?:\d+\s+(?:day|week|month)s?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|end\s+of\s+(?:the\s+)?(?:week|month|year)|eod|eow)\b",
+    r"\b(?:target\s+launch|deadline|launch\s+date|go[- ]live|due)\s*(?:is|:)?\s*[^.,;\n]{2,32}",
+    r"\b(?:q[1-4](?:\s+\d{4})?|asap|as soon as possible|quickly|soon|urgent(?:ly)?|tight deadline|fast turnaround|next week-?ish|next week|before\s+(?:the\s+)?(?:festive|holiday|christmas|diwali|new\s+year|summer|winter)\s*(?:season|rush)?|shortly|whenever\s+(?:you\s+)?(?:can|ready|possible))\b",
 ]
 
 _BUDGET_PATTERNS = [
@@ -310,7 +310,11 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             if not m:
                 continue
             match_txt = _clean_quote_slice(text, m.group(0))
-            is_vague_time = idx == len(_DATE_PATTERNS) - 1 or bool(_has_blocking_vague(match_txt))
+            is_vague_time = (
+                idx == len(_DATE_PATTERNS) - 1
+                or bool(_has_blocking_vague(match_txt))
+                or bool(re.search(r"\bq[1-4](?:\s+\d{4})?\b", match_txt, flags=re.IGNORECASE))
+            )
             if not is_vague_time:
                 found_concrete_date = True
                 quote = _clean_quote_slice(text, clause) if len(clause) <= 130 else match_txt

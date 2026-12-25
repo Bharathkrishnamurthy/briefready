@@ -110,6 +110,9 @@ export default function EditableBrief({
           <strong>Draft Brief fills automatically</strong> as items are confirmed (via Turn 2 Reply or inline Resolve), keeping unverified fields locked to <em>To be confirmed</em>.
         </p>
       )}
+      <p className="text-[10px] text-zinc-500 px-1">
+        <strong>Timeline rule:</strong> Only exact calendar dates (e.g., <span className="font-mono">2027-02-01</span>) mark Timeline as Confirmed. Quarter windows (<span className="font-mono">Q1 2027</span>), &ldquo;quickly&rdquo;, &ldquo;ASAP&rdquo;, and seasonal targets stay <em>Unclear / To be confirmed</em> until a firm date is given.
+      </p>
       </div>
 
       {/* Inline editable brief fields */}

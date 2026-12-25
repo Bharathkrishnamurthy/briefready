@@ -101,6 +101,7 @@ export default function App() {
   const [simulateHallucination, setSimulateHallucination] = useState(false);
 
   const [activeHighlight, setActiveHighlight] = useState(null);
+  const [activeReplyHighlight, setActiveReplyHighlight] = useState(null);
   const [activeReqId, setActiveReqId] = useState(null);
 
   const [loading, setLoading] = useState(false);
@@ -189,42 +190,7 @@ export default function App() {
 
     pingHealth();
 
-    // Standalone Read-Only Shared Brief Route (#/share/...)
-  if (sharedSnapshot) {
-    return (
-      <ClientSignOffView
-        snapshot={sharedSnapshot}
-        isStandalone
-        onOpenApp={() => {
-          window.location.hash = '';
-          setSharedSnapshot(null);
-        }}
-      />
-    );
-  }
-
-  if (shareError) {
-    return (
-      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-6 text-center space-y-3">
-          <h1 className="text-base font-bold text-ink">Invalid Shared Brief Link</h1>
-          <p className="text-xs text-zinc-600">{shareError}</p>
-          <button
-            type="button"
-            onClick={() => {
-              window.location.hash = '';
-              setShareError('');
-            }}
-            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition"
-          >
-            Open BriefReady
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return () => {
+    return () => {
       active = false;
       window.clearTimeout(wakeTimer);
       window.clearTimeout(retryTimer);
@@ -274,6 +240,7 @@ export default function App() {
       setIsSlowAnalyze(false);
       setError('');
       setActiveHighlight(null);
+      setActiveReplyHighlight(null);
       setActiveReqId(null);
 
       const slowTimer = window.setTimeout(() => {
@@ -343,6 +310,7 @@ export default function App() {
       setProjectTitle('');
       setError('');
       setActiveHighlight(null);
+      setActiveReplyHighlight(null);
       setActiveReqId(null);
       if (autoRun) {
         runAnalysis(sample.text, simulateHallucination);
@@ -382,6 +350,7 @@ export default function App() {
     setReplyError('');
     setSignOffOpen(false);
     setActiveHighlight(null);
+    setActiveReplyHighlight(null);
     setActiveReqId(null);
     setError('');
     setViewMode('edit');
@@ -394,8 +363,31 @@ export default function App() {
     showToast('Workspace cleared');
   };
 
-  const handleSelectQuote = useCallback((item) => {
+  const handleSelectQuote = useCallback((item, replyOverride = null) => {
+    if (replyOverride && replyOverride.quote_span) {
+      setActiveHighlight(null);
+      setActiveReqId(item.id || null);
+      setActiveReplyHighlight({
+        turnNumber: replyOverride.turnNumber,
+        start: replyOverride.quote_span.start,
+        end: replyOverride.quote_span.end,
+        label: item.title || item.label,
+      });
+      return;
+    }
     if (!item?.quote_span) return;
+    if (item.resolved_in_turn) {
+      setActiveHighlight(null);
+      setActiveReqId(item.id || null);
+      setActiveReplyHighlight({
+        turnNumber: item.resolved_in_turn,
+        start: item.quote_span.start,
+        end: item.quote_span.end,
+        label: item.title || item.label,
+      });
+      return;
+    }
+    setActiveReplyHighlight(null);
     setViewMode('annotated');
     setMobilePane('source');
     setActiveReqId(item.id || null);
@@ -588,6 +580,20 @@ export default function App() {
       const updatesById = new Map(res.resolved_updates.map((u) => [u.item_id, u]));
       const resolvedIds = new Set();
 
+      const cleanConfirmedTitle = (title, category) => {
+        if (!/^unclear\b/i.test(title || '')) return title;
+        const map = {
+          dates: 'Confirmed timeline & launch dates',
+          budget: 'Confirmed budget & terms',
+          responsibilities: 'Confirmed content & asset handoff',
+          deliverables: 'Confirmed deliverable scope',
+          features: 'Confirmed feature scope',
+          constraints: 'Confirmed technical constraints',
+          acceptance: 'Confirmed acceptance criteria',
+        };
+        return map[category] || title.replace(/^unclear\s+/i, '');
+      };
+
       const updatedReqs = analysis.requirements.map((r) => {
         const u = updatesById.get(r.id);
         if (!u) return r;
@@ -595,6 +601,7 @@ export default function App() {
           resolvedIds.add(r.id);
           return {
             ...r,
+            title: cleanConfirmedTitle(r.title, r.category),
             status: 'confirmed',
             source_quote: u.source_quote,
             quote_verified: true,
@@ -603,6 +610,9 @@ export default function App() {
             verification_note: u.verification_note,
             detail: u.resolved_answer || r.detail,
             resolved_in_turn: nextTurn,
+            reply_quote: null,
+            reply_quote_span: null,
+            reply_turn: null,
             vague_terms: [],
           };
         }
@@ -611,7 +621,12 @@ export default function App() {
             ...r,
             status: 'unclear',
             verification_note: u.verification_note,
-            detail: `${r.detail} (Turn ${nextTurn}: "${u.source_quote}")`,
+            reply_quote: u.source_quote,
+            reply_quote_span: u.quote_span,
+            reply_turn: nextTurn,
+            detail: r.source_quote
+              ? r.detail
+              : `${u.verification_note || r.detail}`,
           };
         }
         return {
@@ -712,6 +727,9 @@ export default function App() {
           replyText,
           engine: res.engine,
           resolvedCount: res.confirmed_delta,
+          partialUnclearCount: res.resolved_updates.filter(
+            (u) => u.quote_verified && u.new_status === 'unclear',
+          ).length,
           newScopeCount: (res.new_scope_items || []).length,
           quotesChecked: res.quotes_checked,
           quotesVerified: res.quotes_verified,
@@ -744,6 +762,7 @@ export default function App() {
       setQuestions(latest.prevSnapshot.questions);
     }
     setReplyHistory(rest);
+    setActiveReplyHighlight(null);
     showToast(`Undid Turn ${latest.turnNumber} reply`);
   };
 
@@ -1269,42 +1288,7 @@ export default function App() {
                     {tabs.map((tab) => {
                       const Icon = tab.icon;
                       const isActive = activeTab === tab.id;
-                      // Standalone Read-Only Shared Brief Route (#/share/...)
-  if (sharedSnapshot) {
-    return (
-      <ClientSignOffView
-        snapshot={sharedSnapshot}
-        isStandalone
-        onOpenApp={() => {
-          window.location.hash = '';
-          setSharedSnapshot(null);
-        }}
-      />
-    );
-  }
-
-  if (shareError) {
-    return (
-      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-6 text-center space-y-3">
-          <h1 className="text-base font-bold text-ink">Invalid Shared Brief Link</h1>
-          <p className="text-xs text-zinc-600">{shareError}</p>
-          <button
-            type="button"
-            onClick={() => {
-              window.location.hash = '';
-              setShareError('');
-            }}
-            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 transition"
-          >
-            Open BriefReady
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
+                      return (
                         <button
                           key={tab.id}
                           id={`tab-${tab.id}`}
@@ -1361,6 +1345,7 @@ export default function App() {
                       domainProfileLabel={analysis.domain_profile_label || activeProfileObj?.label}
                       sampleReply={activeProfileObj?.sample_reply}
                       replyHistory={replyHistory}
+                      activeReplyHighlight={activeReplyHighlight}
                       replyLoading={replyLoading}
                       replyError={replyError}
                       onSubmitReply={handleSubmitClientReply}

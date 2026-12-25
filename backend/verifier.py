@@ -27,6 +27,7 @@ VAGUE_LEXICON: list[tuple[str, str, str, str, bool]] = [
     (r"\bnext week-?ish\b", "next week-ish", "Approximate phrasing leaves the exact delivery day open.", "Which specific date next week is the target?", True),
     (r"\bnext\s+week\b", "next week", "Relative timeframe without a specific day or calendar date.", "Which exact date next week can we expect this?", False),
     (r"\bbefore\s+(?:the\s+)?(?:festive|holiday|christmas|diwali|new\s+year|summer|winter)\s*(?:season|rush)?\b", "before the festive/holiday season", "Seasonal deadline lacks a firm calendar cutoff date.", "What exact date (day/month) must the project be live?", True),
+    (r"\bQ[1-4](?:\s+\d{4})?\b", "quarter window (e.g., Q1 2027)", "Quarter window spans ~90 days without a firm calendar launch date.", "What exact calendar date within that quarter is the target launch?", True),
     (r"\bshortly\b", "shortly", "Duration is left open to interpretation.", "By what specific date or timeframe should this be completed?", True),
     # Visual / quality adjectives
     (r"\bmodern\b", "modern", "Aesthetic style is subjective and varies widely across brands.", "Can you share 2–3 reference sites or brand guidelines that capture the style you want?", True),
@@ -203,21 +204,14 @@ def find_verbatim_span(
             s, e = chosen
             return original_text[s:e], TextSpan(start=s, end=e), "whitespace_normalized"
 
-    # 4. Smart-quote, dash, whitespace, and minor boundary-punctuation normalized match
+    # 4. Smart-quote, dash, and whitespace normalized match (never alters words or punctuation)
     norm_orig, idx_map = _normalize_with_map(original_text)
     norm_cand = _normalize_quote_for_search(candidate)
-    variants = [norm_cand]
-    stripped_punct = norm_cand.strip(".,;:!?")
-    if stripped_punct and len(stripped_punct) >= 2 and stripped_punct != norm_cand:
-        variants.append(stripped_punct)
-
-    for variant in variants:
-        if not variant:
-            continue
-        raw_positions = _find_all_occurrences(norm_orig, variant)
+    if norm_cand:
+        raw_positions = _find_all_occurrences(norm_orig, norm_cand)
         mapped_hits: list[tuple[int, int]] = []
         for pos in raw_positions:
-            end_pos = pos + len(variant) - 1
+            end_pos = pos + len(norm_cand) - 1
             if pos < len(idx_map) and end_pos < len(idx_map):
                 orig_start = idx_map[pos]
                 orig_end = idx_map[end_pos] + 1
@@ -465,7 +459,7 @@ def verify_and_assemble(
             if mode == "exact"
             else "Verified exact slice after whitespace normalization."
             if mode == "whitespace_normalized"
-            else "Verified exact slice after smart-quote/punctuation normalization."
+            else "Verified exact slice after smart-quote/dash/whitespace normalization."
             if mode == "normalized"
             else "Verified verbatim (case-insensitive match)."
         )
