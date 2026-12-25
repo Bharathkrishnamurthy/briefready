@@ -274,7 +274,7 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                 ),
                 status,
                 quote,
-                vague_terms=vague_in_clause if status == "unclear" else [],
+                vague_terms=_find_vague_in_clause(m.group(0)) if status == "unclear" else [],
                 dedup_key=f"feat:{label}",
             )
             if rid:
@@ -307,11 +307,11 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                 (
                     f"Specific timeframe stated: \"{match_txt}\"."
                     if not is_vague_time
-                    else "Urgency is implied, but no calendar date or milestone schedule is confirmed."
+                    else f"Timeline uses \"{match_txt}\" — no firm calendar date or milestone schedule is confirmed."
                 ),
                 status,
                 quote,
-                vague_terms=_find_vague_in_clause(quote) if is_vague_time else [],
+                vague_terms=_find_vague_in_clause(match_txt) if is_vague_time else [],
                 dedup_key=f"date:{match_txt.lower()[:28]}",
             )
             break
@@ -384,17 +384,22 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             )
             status = "unclear" if is_fuzzy_owner else "confirmed"
             quote = _clean_quote_slice(text, clause) if len(clause) <= 140 else match_txt
+            title = (
+                "Ownership / asset responsibility"
+                if status == "confirmed"
+                else f"Unclear ownership: \"{match_txt[:42]}{'…' if len(match_txt) > 42 else ''}\""
+            )
             add_req(
                 "responsibilities",
-                "Ownership / asset responsibility" if status == "confirmed" else "Unclear ownership / handoff",
+                title,
                 (
                     "Responsibility explicitly noted in the request."
                     if status == "confirmed"
-                    else "Asset handoff or project ownership boundary is vague or deferred."
+                    else f"Phrase \"{match_txt}\" leaves handoff timing or responsibility boundary unsettled."
                 ),
                 status,
                 quote,
-                vague_terms=_find_vague_in_clause(quote) if status == "unclear" else [],
+                vague_terms=_find_vague_in_clause(match_txt) if status == "unclear" else [],
                 dedup_key=f"resp:{match_txt.lower()[:28]}",
             )
             break

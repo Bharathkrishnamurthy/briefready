@@ -116,7 +116,10 @@ export default function ReviewTabs({
           }
         : {
             label: 'Not ready to quote',
-            sub: `${highRiskCount > 0 ? `${highRiskCount} high-risk question(s)` : `${uncCount + missCount} open gap(s)`} must be clarified before estimating or starting work.`,
+            sub:
+              confPct === 0
+                ? `0% clear is expected on a vague first message — paste a client reply in Turn 2 to raise it (${highRiskCount > 0 ? `${highRiskCount} high-risk question(s) open` : `${uncCount + missCount} open gap(s)`}).`
+                : `${highRiskCount > 0 ? `${highRiskCount} high-risk question(s)` : `${uncCount + missCount} open gap(s)`} must be clarified before estimating or starting work.`,
             box: 'border-rose-200 bg-rose-50/70 text-rose-950',
             pill: 'bg-rose-600 text-white',
             icon: ShieldAlert,
@@ -151,7 +154,7 @@ export default function ReviewTabs({
                 className="inline-flex items-center gap-1 rounded-lg border border-black/10 bg-white/85 px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-white transition"
               >
                 <Mail className="h-3 w-3" />
-                Review Qs
+                {questions ? `${questions.filter((q) => q.included).length} open questions` : 'Open Questions'}
               </button>
             )}
             {onQuickCopyEmail && (

@@ -49,7 +49,7 @@ export default function ReplyTracker({
           <MessageSquarePlus className="h-4 w-4 text-indigo-600 shrink-0" />
           <span>Multi-Turn Reply Tracker</span>
           <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-800">
-            Turn {nextTurnNumber}
+            {replyHistory.length === 0 ? 'Add Turn 2 reply' : `Next: Turn ${nextTurnNumber}`}
           </span>
           {open ? (
             <ChevronUp className="h-3.5 w-3.5 text-indigo-500" />
