@@ -81,7 +81,7 @@ _TOPIC_PATTERNS: list[tuple[list[str], list[str]]] = [
     (["seo", "tracking", "meta"], [r"\bseo\b", r"\bmeta\s+tags?\b", r"\bga4\b", r"\bkeyword\b", r"\bschema\b"]),
     (["fast", "performance", "speed", "load"], [r"\blighthouse\b", r"\b\d+(?:\.\d+)?\s*(?:s|sec|seconds?|ms)\b", r"\bcore\s+web\s+vitals\b", r"\bperformance\b"]),
     (["style", "sleek", "modern", "clean", "reference", "design"], [r"\breference\b", r"\bexample[s]?\b", r"\bfigma\b", r"\bhttps?://", r"\bbrand\s+guidelines\b"]),
-    (["tech stack", "platform", "hosting", "constraint", "setup"], [r"\bshopify\b", r"\bwoocommerce\b", r"\bnext\.?js\b", r"\breact\b", r"\bwordpress\b", r"\bvercel\b", r"\bfastapi\b", r"\breact\s+native\b", r"\bflutter\b", r"\bsanity\b", r"\bstrapi\b", r"\bhosted\s+on\b"]),
+    (["tech stack", "platform", "hosting", "setup"], [r"\bshopify\b", r"\bwoocommerce\b", r"\bnext\.?js\b", r"\breact\b", r"\bwordpress\b", r"\bvercel\b", r"\bfastapi\b", r"\breact\s+native\b", r"\bflutter\b", r"\bsanity\b", r"\bstrapi\b", r"\bhosted\s+on\b"]),
 ]
 
 _AMBIGUOUS_DEFERRAL_RE = re.compile(
