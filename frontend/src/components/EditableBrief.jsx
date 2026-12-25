@@ -32,6 +32,7 @@ export default function EditableBrief({
   return (
     <div className="space-y-4">
       {/* Toolbar */}
+      <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-[#FCFBF8] px-3.5 py-2.5 no-print">
         <div className="text-xs text-zinc-600">
           <span className="font-semibold text-emerald-800">{confirmedCount} confirmed</span>
@@ -103,6 +104,12 @@ export default function EditableBrief({
             Print / PDF
           </button>
         </div>
+      </div>
+      {confirmedCount === 0 && (
+        <p className="rounded-lg border border-indigo-200/70 bg-indigo-50/50 px-3 py-1.5 text-[11px] text-indigo-900 no-print">
+          <strong>Draft Brief fills automatically</strong> as items are confirmed (via Turn 2 Reply or inline Resolve), keeping unverified fields locked to <em>To be confirmed</em>.
+        </p>
+      )}
       </div>
 
       {/* Inline editable brief fields */}

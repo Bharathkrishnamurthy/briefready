@@ -64,7 +64,6 @@ _RESPONSIBILITY_PATTERNS = [
     r"\b(?:we(?:'ll|\s+will)|i(?:'ll|\s+will)|client\s+will|our\s+team\s+will)\s+(?:provide|supply|share|send|handle|own|review|approve|write|deliver)[^.,;\n]{0,60}",
     r"\b(?:you(?:'ll|\s+will)|agency\s+will|team\s+will|developer\s+will)\s+(?:provide|build|handle|own|deploy|manage|design|write)[^.,;\n]{0,60}",
     r"\b(?:copy|content|images?|photos?|videos?|logo|brand\s+assets?|domain|hosting|api\s+keys?|credentials?)\s+(?:will\s+be\s+(?:provided|shared|supplied)|are\s+ready|included|already\s+owned|needed)\b",
-    r"\b(?:handle\s+everything|end[- ]to[- ]end|turnkey|full\s+package)\b",
 ]
 
 _ACCEPTANCE_PATTERNS = [
@@ -288,8 +287,10 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                     }
                 )
 
-    # 3. Extract dates / timelines
+    # 3. Extract dates / timelines (merge multiple vague urgency cues into ONE crisp card)
     found_concrete_date = False
+    vague_time_terms: list[str] = []
+    vague_time_quote: str | None = None
     for clause in clauses:
         for idx, pattern in enumerate(_DATE_PATTERNS):
             m = re.search(pattern, clause, flags=re.IGNORECASE)
@@ -297,24 +298,36 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
                 continue
             match_txt = _clean_quote_slice(text, m.group(0))
             is_vague_time = idx == len(_DATE_PATTERNS) - 1 or bool(_has_blocking_vague(match_txt))
-            status = "unclear" if is_vague_time else "confirmed"
-            if status == "confirmed":
+            if not is_vague_time:
                 found_concrete_date = True
-            quote = _clean_quote_slice(text, clause) if len(clause) <= 130 else match_txt
-            add_req(
-                "dates",
-                "Target deadline / timeline" if not is_vague_time else f"Unclear timeline: \"{match_txt}\"",
-                (
-                    f"Specific timeframe stated: \"{match_txt}\"."
-                    if not is_vague_time
-                    else f"Timeline uses \"{match_txt}\" — no firm calendar date or milestone schedule is confirmed."
-                ),
-                status,
-                quote,
-                vague_terms=_find_vague_in_clause(match_txt) if is_vague_time else [],
-                dedup_key=f"date:{match_txt.lower()[:28]}",
-            )
+                quote = _clean_quote_slice(text, clause) if len(clause) <= 130 else match_txt
+                add_req(
+                    "dates",
+                    "Target deadline / timeline",
+                    f"Specific timeframe stated: \"{match_txt}\".",
+                    "confirmed",
+                    quote,
+                    vague_terms=[],
+                    dedup_key=f"date:{match_txt.lower()[:28]}",
+                )
+            else:
+                if match_txt.lower() not in {t.lower() for t in vague_time_terms}:
+                    vague_time_terms.append(match_txt)
+                if vague_time_quote is None:
+                    vague_time_quote = _clean_quote_slice(text, clause) if len(clause) <= 130 else match_txt
             break
+
+    if vague_time_terms and vague_time_quote:
+        joined_terms = " and ".join(f"\"{t}\"" for t in vague_time_terms[:3])
+        add_req(
+            "dates",
+            f"Unclear timeline ({', '.join(vague_time_terms[:3])})",
+            f"Timeline uses {joined_terms} — no firm calendar date or milestone schedule is confirmed.",
+            "unclear",
+            vague_time_quote,
+            vague_terms=vague_time_terms[:3],
+            dedup_key="date:merged-vague",
+        )
 
     # 4. Extract budget & commercial terms
     for clause in clauses:

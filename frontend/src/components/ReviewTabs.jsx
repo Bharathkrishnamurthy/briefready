@@ -210,7 +210,7 @@ export default function ReviewTabs({
               aria-label={`Scope readiness formula: ${confCount} divided by (${confCount} plus ${uncCount} plus ${missCount}) equals ${confPct}%`}
             >
               <span>{confPct}% clear scope</span>
-              <span className="text-[10px] text-zinc-400">({confCount}/{rawTotal})</span>
+              <span className="text-[10px] text-zinc-400">({confCount} of {rawTotal} review items)</span>
               <Info className="h-3 w-3 text-zinc-400 group-hover:text-zinc-700" />
             </button>
 
