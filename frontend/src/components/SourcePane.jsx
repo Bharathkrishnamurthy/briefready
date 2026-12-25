@@ -12,6 +12,8 @@ import {
   ChevronUp,
   Cpu,
   Layers,
+  Settings2,
+  X,
 } from 'lucide-react';
 
 function buildSegments(text, activeHighlight, requirements, vagueTerms) {
@@ -146,9 +148,65 @@ export default function SourcePane({
 }) {
   const activeRef = useRef(null);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [engineSettingsOpen, setEngineSettingsOpen] = useState(false);
+  const [selectedVagueId, setSelectedVagueId] = useState(null);
 
   const hasAnalysisForCurrentText = Boolean(analysis && analysis.original_text.trim() === inputText.trim());
   const showingAnnotated = viewMode === 'annotated' && hasAnalysisForCurrentText;
+
+  // Single unified engine badge derived strictly from the actual response when present
+  const engineBadge = useMemo(() => {
+    if (hasAnalysisForCurrentText && analysis?.engine) {
+      if (analysis.engine.startsWith('llm:')) {
+        const provider = analysis.engine.split(':')[1]?.split('/')[0] || 'llm';
+        return {
+          label: `${provider} live`,
+          cls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+          title: `Last run used live ${analysis.engine} with deterministic quote verification.`,
+        };
+      }
+      if (analysis.engine === 'deterministic-fallback') {
+        return {
+          label: 'fallback · local',
+          cls: 'border-amber-300 bg-amber-50 text-amber-900',
+          title: analysis.llm_fallback_reason || 'Fell back to local deterministic rules.',
+        };
+      }
+      return {
+        label: 'local rules',
+        cls: 'border-zinc-300 bg-zinc-100 text-zinc-700',
+        title: 'Last run used deterministic local rules (no external LLM call).',
+      };
+    }
+    if (extractionMode === 'deterministic') {
+      return {
+        label: 'local rules',
+        cls: 'border-zinc-300 bg-zinc-100 text-zinc-700',
+        title: 'Local deterministic mode selected.',
+      };
+    }
+    if (llmInfo?.configured) {
+      return {
+        label: `${llmInfo.provider} ready`,
+        cls: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+        title: `Connected to ${llmInfo.provider} (${llmInfo.model}); falls back to local rules on timeout or 429/503.`,
+      };
+    }
+    return {
+      label: 'local rules',
+      cls: 'border-amber-200 bg-amber-50 text-amber-800',
+      title: 'No LLM_API_KEY configured on backend; local deterministic fallback is active.',
+    };
+  }, [hasAnalysisForCurrentText, analysis, extractionMode, llmInfo]);
+
+  const selectedVague = useMemo(
+    () => (analysis?.vague_terms || []).find((v) => v.id === selectedVagueId) || null,
+    [analysis, selectedVagueId],
+  );
+
+  useEffect(() => {
+    setSelectedVagueId(null);
+  }, [analysis?.request_id]);
 
   const segments = useMemo(() => {
     if (!showingAnnotated) return [];
@@ -302,7 +360,12 @@ export default function SourcePane({
                     <mark
                       key={seg.key}
                       title={seg.tooltip}
-                      onClick={() => seg.vagueId && onSelectVagueTerm(seg.vagueId)}
+                      onClick={() => {
+                        if (seg.vagueId) {
+                          setSelectedVagueId(seg.vagueId);
+                          onSelectVagueTerm(seg.vagueId);
+                        }
+                      }}
                       className="cursor-pointer rounded bg-amber-100/90 px-0.5 text-amber-950 border-b-2 border-amber-400 hover:bg-amber-200/80 transition"
                     >
                       {seg.text}
@@ -333,7 +396,7 @@ export default function SourcePane({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-amber-100 border border-amber-500" />
-                Vague wording (hover or click)
+                Vague wording (hover or tap)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-indigo-100 ring-1 ring-indigo-500" />
@@ -352,12 +415,19 @@ export default function SourcePane({
                   {analysis.vague_terms.map((vt) => (
                     <span
                       key={vt.id}
-                      className="inline-flex items-center overflow-hidden rounded-md border border-amber-300/80 bg-white text-[11px]"
+                      className={`inline-flex items-center overflow-hidden rounded-md border text-[11px] transition ${
+                        selectedVagueId === vt.id
+                          ? 'border-amber-500 bg-amber-100/80 ring-1 ring-amber-400/50'
+                          : 'border-amber-300/80 bg-white'
+                      }`}
                     >
                       <button
                         type="button"
-                        onClick={() => onSelectVagueTerm(vt.id)}
-                        title={`${vt.reason}\nClick to highlight in source`}
+                        onClick={() => {
+                          setSelectedVagueId((prev) => (prev === vt.id ? null : vt.id));
+                          onSelectVagueTerm(vt.id);
+                        }}
+                        title={`${vt.reason}\nTap to view details & highlight in source`}
                         className="px-2 py-0.5 font-mono text-amber-900 hover:bg-amber-100 transition"
                       >
                         &ldquo;{vt.term}&rdquo;
@@ -375,6 +445,40 @@ export default function SourcePane({
                     </span>
                   ))}
                 </div>
+
+                {/* Mobile-friendly inline explanation panel (replaces hover-only reliance) */}
+                {selectedVague && (
+                  <div className="mt-2.5 rounded-lg border border-amber-300 bg-white p-2.5 text-[11px] space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-amber-950">
+                        <span className="font-mono">&ldquo;{selectedVague.term}&rdquo;</span> — why it&rsquo;s flagged
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedVagueId(null)}
+                        aria-label="Close term explanation"
+                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <p className="text-zinc-700 leading-snug">{selectedVague.reason}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <p className="text-amber-900 font-medium">
+                        Ask: <span className="font-normal">{selectedVague.suggested_clarification}</span>
+                      </p>
+                      {onAskVagueTerm && (
+                        <button
+                          type="button"
+                          onClick={() => onAskVagueTerm(selectedVague)}
+                          className="shrink-0 rounded-md bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-amber-700 transition no-print"
+                        >
+                          + Add to Questions
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -412,77 +516,34 @@ export default function SourcePane({
           </div>
         )}
 
-        {/* Controls */}
-        <div className="space-y-2.5 pt-1 no-print">
-          {/* Engine Mode Selector (Live LLM + Deterministic Fallback) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-[#FAF9F6] px-3 py-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-700">
-              <Cpu className="h-3.5 w-3.5 text-zinc-500" />
-              <span>Engine:</span>
-              <span
-                className={`rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
-                  llmInfo?.configured
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
-                }`}
-                title={
-                  llmInfo?.configured
-                    ? `Connected to ${llmInfo.provider} (${llmInfo.model}). Automatically falls back to deterministic-local if rate-limited or offline.`
-                    : 'No LLM_API_KEY detected on backend. Set LLM_API_KEY in backend/.env to enable Gemini/Groq; safe deterministic-local fallback is active.'
-                }
-              >
-                {llmInfo?.configured ? `${llmInfo.provider} live` : 'fallback active'}
-              </span>
-            </div>
-
-            <div className="inline-flex rounded-lg border border-line bg-zinc-100/90 p-0.5 text-[11px]">
-              {[
-                { key: 'auto', label: 'Auto', title: 'Uses live LLM (Gemini/Groq) when configured, with automatic fallback to deterministic-local on rate limit or outage.' },
-                { key: 'llm', label: 'Live LLM', title: 'Requests live LLM extraction (falls back safely to deterministic-local if key missing, offline, or rate-limited).' },
-                { key: 'deterministic', label: 'Local', title: 'Forces instant deterministic rule-based extraction with zero external API calls.' },
-              ].map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  title={opt.title}
-                  onClick={() => onExtractionModeChange(opt.key)}
-                  className={`rounded-md px-2 py-0.5 font-medium transition ${
-                    extractionMode === opt.key
-                      ? 'bg-white text-ink shadow-sm'
-                      : 'text-zinc-600 hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
+        {/* Controls — primary CTA kept prominent, Engine toggle tucked cleanly under Settings */}
+        <div className="space-y-2 pt-1 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <label
-                className="inline-flex items-center gap-2 text-[11px] text-zinc-600 cursor-pointer select-none"
-                title="Injects one deliberately fabricated AI claim to prove the deterministic Python Quote Verification Layer rejects ungrounded quotes."
+              <button
+                type="button"
+                onClick={() => setEngineSettingsOpen((o) => !o)}
+                aria-expanded={engineSettingsOpen}
+                aria-label="Toggle extraction engine settings"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-[#FAF9F6] px-2 py-1 text-[11px] font-medium text-zinc-700 hover:border-zinc-400 transition"
+                title={engineBadge.title}
               >
-                <input
-                  type="checkbox"
-                  checked={simulateHallucination}
-                  onChange={(e) => onToggleSimulateHallucination(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500"
-                />
-                <span>Test quote guardrail</span>
-              </label>
+                <Settings2 className="h-3.5 w-3.5 text-zinc-500" />
+                <span className={`rounded-full border px-1.5 py-0 text-[10px] font-semibold ${engineBadge.cls}`}>
+                  {engineBadge.label}
+                </span>
+              </button>
 
               {hasAnalysisForCurrentText && onRunGuardrailDemo && (
                 <button
                   type="button"
                   disabled={loading}
                   onClick={onRunGuardrailDemo}
-                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50/70 px-2 py-0.5 text-[10px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50 transition"
-                  title="One-click live demo: injects 1 fabricated $12,500 budget claim so you can watch the Python verifier reject it."
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 transition"
+                  title="Injects 1 fabricated $12,500 budget claim so you can watch the Python verifier reject it."
                 >
                   <ShieldAlert className="h-3 w-3" />
-                  Try Guardrail Demo
+                  Guardrail Demo
                 </button>
               )}
             </div>
@@ -506,6 +567,51 @@ export default function SourcePane({
               )}
             </button>
           </div>
+
+          {engineSettingsOpen && (
+            <div className="rounded-xl border border-line bg-[#FAF9F6] p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-700">
+                  <Cpu className="h-3.5 w-3.5 text-zinc-500" />
+                  Extraction Engine Mode
+                </span>
+                <div className="inline-flex rounded-lg border border-line bg-zinc-100/90 p-0.5 text-[11px]">
+                  {[
+                    { key: 'auto', label: 'Auto', title: 'Uses live LLM when configured, with automatic fallback to local rules on rate limit or outage.' },
+                    { key: 'llm', label: 'Live LLM', title: 'Requests live LLM extraction (falls back safely to local rules if unavailable).' },
+                    { key: 'deterministic', label: 'Local', title: 'Forces instant deterministic rule-based extraction with zero external API calls.' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      title={opt.title}
+                      onClick={() => onExtractionModeChange(opt.key)}
+                      className={`rounded-md px-2 py-0.5 font-medium transition ${
+                        extractionMode === opt.key
+                          ? 'bg-white text-ink shadow-sm'
+                          : 'text-zinc-600 hover:text-ink'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label
+                className="inline-flex items-center gap-2 text-[11px] text-zinc-600 cursor-pointer select-none"
+                title="Injects one deliberately fabricated AI claim to prove the deterministic Python Quote Verification Layer rejects ungrounded quotes."
+              >
+                <input
+                  type="checkbox"
+                  checked={simulateHallucination}
+                  onChange={(e) => onToggleSimulateHallucination(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500"
+                />
+                <span>Inject 1 fake $12,500 claim on next review (Guardrail test)</span>
+              </label>
+            </div>
+          )}
+
           {loading && isSlowAnalyze && (
             <p className="text-[11px] text-amber-700 text-right">
               Free-tier hosting can take ~30–50s to wake up on the first request. Hang tight!
@@ -535,7 +641,10 @@ export default function SourcePane({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                {stats.quotes_verified}/{stats.quotes_checked} quotes verified
+                {stats.quotes_verified}/{stats.quotes_checked} claim quotes verified
+              </span>
+              <span className="text-[11px] font-medium text-amber-800">
+                {stats.vague_terms_flagged} vague terms flagged
               </span>
               {stats.quotes_downgraded > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-800">
@@ -550,9 +659,6 @@ export default function SourcePane({
                   Deterministic mode
                 </span>
               )}
-              <span className="text-[11px] text-zinc-500">
-                Engine: <span className="font-mono">{analysis.engine}</span>
-              </span>
             </div>
             {auditOpen ? (
               <ChevronUp className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
@@ -563,6 +669,9 @@ export default function SourcePane({
 
           {auditOpen && (
             <div className="mt-2.5 space-y-2 border-t border-line/70 pt-2.5 text-[11px] text-zinc-600">
+              <p className="text-zinc-500">
+                Active engine: <span className="font-mono font-medium text-zinc-800">{analysis.engine}</span>
+              </p>
               {analysis.llm_fallback_reason && (
                 <div className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-zinc-600">
                   <span className="font-medium text-zinc-800">Engine note: </span>

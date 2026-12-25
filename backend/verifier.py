@@ -63,7 +63,7 @@ VAGUE_LEXICON: list[tuple[str, str, str, str, bool]] = [
     (r"\bflexible\b", "flexible", "Does not clarify what needs to be configurable or extensible.", "Which parts need to be editable or configurable by your team later?", True),
     (r"\bseamless(?:ly)?\b", "seamless", "Integration behavior and edge cases are unspecified.", "What exact data needs to sync, and how should failures be handled?", False),
     (r"\bfast\b", "fast", "Performance target is unmeasured (no load-time or Core Web Vitals budget).", "Is there a target page-load speed or performance benchmark?", False),
-    (r"\bseo[- ]friendly\b", "SEO-friendly", "Could range from basic meta tags to full technical SEO and schema.", "Do you just need basic meta tags/sitemap, or keyword research and copy optimization?", False),
+    (r"\bseo[- ]friendly\b", "SEO-friendly", "Target keywords, pages, and scope (basic meta tags vs. full technical SEO/schema) are not stated.", "Which pages and target keywords are in scope—basic meta tags/sitemap, or full technical SEO?", False),
     # Budget & commercials
     (r"\baffordable\b", "affordable", "Budget expectation is subjective and unquantified.", "What is your target budget range for this project?", True),
     (r"\bcheap\b", "cheap", "Indicates price sensitivity without stating a budget ceiling.", "What maximum budget are you working with so we can scope accordingly?", True),
