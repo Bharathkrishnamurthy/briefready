@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  FileDown,
   Link2,
   Lock,
   Printer,
@@ -11,6 +12,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { CATEGORY_LABELS } from '../utils/formatters.js';
+import { exportSnapshotToDocx } from '../utils/exportDocx.js';
 
 const RISK_BADGE = {
   high: 'border-rose-200 bg-rose-50 text-rose-800',
@@ -38,6 +40,8 @@ export default function ClientSignOffView({
   onOpenApp,
 }) {
   const [copiedLink, setCopiedLink] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
+  const [linkWarning, setLinkWarning] = useState('');
 
   const stats = snapshot?.st || { c: 0, u: 0, m: 0, qv: 0, qc: 0 };
   const total = Math.max(1, stats.c + stats.u + stats.m);
@@ -48,10 +52,24 @@ export default function ClientSignOffView({
 
   const handleCopy = async () => {
     if (!onCopyShareLink) return;
-    await onCopyShareLink();
+    const url = await onCopyShareLink();
+    if (typeof url === 'string' && url.length > 6000) {
+      setLinkWarning(`Long snapshot (${url.length.toLocaleString()} chars) — use Export PDF or .docx for older browsers/email clients.`);
+    } else {
+      setLinkWarning('');
+    }
     setCopiedLink(true);
     window.clearTimeout(window.__shareCopyTimer);
     window.__shareCopyTimer = window.setTimeout(() => setCopiedLink(false), 2200);
+  };
+
+  const handleExportDocx = async () => {
+    setExportingDocx(true);
+    try {
+      await exportSnapshotToDocx(snapshot);
+    } finally {
+      setExportingDocx(false);
+    }
   };
 
   return (
@@ -113,6 +131,15 @@ export default function ClientSignOffView({
           )}
           <button
             type="button"
+            disabled={exportingDocx}
+            onClick={handleExportDocx}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink hover:border-zinc-400 disabled:opacity-50 transition"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            {exportingDocx ? 'Generating...' : 'Word (.docx)'}
+          </button>
+          <button
+            type="button"
             onClick={() => window.print()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 transition"
           >
@@ -131,6 +158,11 @@ export default function ClientSignOffView({
           )}
         </div>
       </div>
+      {linkWarning && (
+        <div className="mx-auto max-w-4xl mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-[11px] text-amber-900 no-print">
+          {linkWarning}
+        </div>
+      )}
 
       {/* Printable A4 Executive Brief Sheet */}
       <article className="signoff-sheet mx-auto max-w-4xl rounded-2xl border border-line bg-white p-6 sm:p-10 shadow-elevated print:shadow-none print:border-0 print:rounded-none print:p-0 space-y-7">

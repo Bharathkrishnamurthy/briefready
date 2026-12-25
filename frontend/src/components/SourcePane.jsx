@@ -542,6 +542,14 @@ export default function SourcePane({
                   {stats.quotes_downgraded} downgraded
                 </span>
               )}
+              {analysis.engine.startsWith('deterministic') && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+                  title="Running deterministic rule-based extractor + Python Quote Verification Layer (zero external LLM dependency)."
+                >
+                  Deterministic mode
+                </span>
+              )}
               <span className="text-[11px] text-zinc-500">
                 Engine: <span className="font-mono">{analysis.engine}</span>
               </span>

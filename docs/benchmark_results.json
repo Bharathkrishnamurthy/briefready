@@ -1,0 +1,17 @@
+{
+  "cases_tested": 30,
+  "verified_items_checked": 143,
+  "exact_span_matches": 143,
+  "verbatim_span_accuracy_pct": 100.0,
+  "vague_terms_expected": 76,
+  "vague_terms_detected": 76,
+  "vague_term_recall_pct": 100.0,
+  "injected_ungrounded_claims": 90,
+  "unguarded_leakage_pct": 100.0,
+  "verifier_caught_claims": 90,
+  "verifier_leakage_pct": 0.0,
+  "non_project_hallucinated_deliverables": 0,
+  "contradictions_caught": 1,
+  "median_latency_ms": 9.66,
+  "p95_latency_ms": 20.22
+}

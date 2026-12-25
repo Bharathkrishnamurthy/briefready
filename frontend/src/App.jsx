@@ -762,10 +762,11 @@ export default function App() {
     : null;
 
   const handleCopyShareLink = async () => {
-    if (!currentSnapshot) return;
+    if (!currentSnapshot) return '';
     const token = await encodeShareSnapshot(currentSnapshot);
     const url = buildShareUrlFromToken(token);
     await copyToClipboard(url, 'Shareable read-only link');
+    return url;
   };
 
   // Brief edit handlers

@@ -1,15 +1,19 @@
 # BriefReady — Quote-Grounded Project Brief Review
 
 ![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat-square&logo=vercel)
+![CI](https://github.com/Bharathkrishnamurthy/briefready/actions/workflows/ci.yml/badge.svg)
 ![Backend API](https://img.shields.io/badge/API-FastAPI_on_Render-009688?style=flat-square&logo=fastapi)
 ![AI Engine](https://img.shields.io/badge/LLM-Gemini_3.5_Flash_Lite_%2B_Fallback-4285F4?style=flat-square&logo=google)
 ![Tests](https://img.shields.io/badge/Tests-28%2F28_Passing-10B981?style=flat-square&logo=pytest)
+![License](https://img.shields.io/badge/License-MIT-zinc?style=flat-square)
 
 > **Team:** BHARATH BUILDS (Solo Developer — Bharath K) · **Event:** CodeWarriors India 2026 (**Round 3 — Final Build**)
 >
-> Separate **Confirmed** client requirements from **Unclear** wording and **Missing** decisions—without inventing assumptions.
+> **Every confirmed claim is verbatim-verified against the client's text.** Separate **Confirmed** requirements from **Unclear** wording and **Missing** decisions—without silently inventing assumptions.
 
-![BriefReady Live Production Screenshot](docs/assets/briefready-live-review.png)
+| Live Review Workspace | Client-Safe Sign-Off Brief & PDF / `.docx` |
+|---|---|
+| ![BriefReady Live Review Workspace](docs/assets/briefready-live-review.png) | ![BriefReady Client Sign-Off Preview](docs/assets/briefready-signoff.png) |
 
 ---
 
@@ -40,8 +44,8 @@
 
 3. **Shareable Read-Only Client Sign-Off Brief & Formatted PDF Export**
    - **Client-Safe Sign-Off View (`frontend/src/components/ClientSignOffView.jsx`):** Strips out all internal working notes, engine toggles, and debug strips. Shows only Confirmed scope (with verbatim quotes & `Turn N Reply` badges), Brief Summary (`Confirmed` vs **`To be confirmed`**), Deliverables Checklist, prioritized open questions, verbatim source messages (+ reply turns), and a **Pre-Kickoff Approval & Signature Block**.
-   - **Formatted A4 PDF Export:** Dedicated `@media print` stylesheet with A4 margins, `break-inside: avoid` cards, exact badge colors, and zero UI chrome.
-   - **Stateless Shareable Read-Only Link (`frontend/src/utils/shareSnapshot.js`):** Compresses a client-safe snapshot directly into the URL hash (`/#/share/d.<base64url>` via browser-native `CompressionStream('deflate-raw')` with UTF-8 base64url JSON fallback). Opens cleanly in any Incognito window with zero database and zero authentication.
+   - **Formatted A4 PDF & Native Word (`.docx`) Export:** Dedicated `@media print` stylesheet with A4 margins, `break-inside: avoid` cards, exact badge colors, and zero UI chrome—plus client-side **`Word (.docx)`** export (`frontend/src/utils/exportDocx.js`) for freelancers who send editable Word briefs.
+   - **Stateless Shareable Read-Only Link (`frontend/src/utils/shareSnapshot.js`):** Compresses a client-safe snapshot directly into the URL hash (`/#/share/d.<base64url>` via browser-native `CompressionStream('deflate-raw')` with UTF-8 base64url JSON fallback). Minimal test fixture encodes to `533` chars; the full E-Commerce Candle Store sample brief encodes to `2,716` chars (UI warns if a snapshot exceeds `6,000` chars and recommends PDF / `.docx`). Opens cleanly in any Incognito window with zero database and zero authentication.
 
 ---
 
@@ -126,7 +130,22 @@ briefready/
 
 ## Automated Testing & Verification Evidence
 
-### 1. Before vs. After Proof Table (Real Verified Outputs)
+### 1. Quantitative 30-Brief Benchmark (`python backend/benchmark.py`)
+
+Measured reproducibly on every push via GitHub Actions (`.github/workflows/ci.yml`) and saved to [docs/benchmark_results.json](docs/benchmark_results.json) across **30 diverse briefs** (General, E-Commerce, SaaS, Mobile, detailed RFPs, contradictions, prompt injections, and non-project chats) with **90 injected ungrounded claims** (30 fabricated quotes, 30 paraphrased citations, 30 missing-quote claims):
+
+| Metric | Without Verifier (Baseline) | With BriefReady Verifier |
+|---|---:|---:|
+| **Ungrounded `Confirmed` Claim Leakage** *(90 injected bad claims)* | `100.0%` (`90/90` leaked) | **`0.0%`** (`90/90` caught & downgraded) |
+| **Verbatim Span Offset Accuracy** *(143 verified items)* | N/A | **`100.0%`** (`143/143` exact slices) |
+| **Vague-Term Recall** *(76 labeled ambiguous phrases)* | N/A | **`100.0%`** (`76/76` flagged) |
+| **Non-Project Hallucinated Deliverables** *(2 non-project chats)* | N/A | **`0`** |
+| **Contradiction Detection** *(static site + real-time chat)* | N/A | **`1/1` caught** |
+| **Verification Latency** *(median / p95)* | — | **`9.66 ms` / `20.22 ms`** |
+
+*(Scope note: this benchmark tests deterministic guardrail enforcement and rule-based recall on curated cases—not general open-world LLM semantic accuracy. Every confirmed claim is verbatim-verified against the client's text.)*
+
+### 2. Before vs. After Live Proof Table (Real Verified Outputs)
 
 | Test Case | Before (Unguarded / Turn 1) | After (BriefReady Verifier / Turn 2) |
 |---|---|---|
@@ -171,8 +190,10 @@ test_samples.py::test_resolve_reply_timeout_falls_back_cleanly PASSED
 ======================== 28 passed, 1 warning in 1.55s ========================
 ```
 
-- **Snapshot Round-Trip Test (Node):** `SNAPSHOT_OK codec=d length=533`
-- **Frontend Production Build:** `npm run build` clean (`272.08 kB` JS / `77.95 kB` gzip).
+- **Snapshot Round-Trip Test (Node):** `SNAPSHOT_OK codec=d length=533` *(minimal unit-test fixture; the full E-Commerce Candle Store sample brief compresses to `2,716` chars — UI shows a gentle warning above `6,000` chars recommending PDF / `.docx`)*.
+- **Frontend Production Build:** `npm run build` clean (includes native `.docx` export via `docx`).
+- **Continuous Integration:** `.github/workflows/ci.yml` runs `pytest -v`, `python benchmark.py`, and `npm run build` on every push to `main`.
+- **License:** [MIT License](LICENSE).
 
 ---
 
@@ -214,5 +235,5 @@ docker run -p 8000:8000 --env-file ./backend/.env briefready-api
 ## Solo Contribution Statement & Tool Disclosures
 
 - **Solo Developer (`Bharath K` — Team BHARATH BUILDS):** Responsible end-to-end for product concept, system architecture, FastAPI backend, deterministic quote verification engine, domain templates, multi-turn reply resolver, React/Tailwind frontend, client sign-off snapshot & print stylesheet, 28-test pytest suite, Docker/Render/Vercel deployment, and final PDF/README documentation.
-- **External Libraries & APIs:** React 18, Vite 6, Tailwind CSS 3, Lucide React, FastAPI, Pydantic v2, Uvicorn, HTTPX, python-dotenv, Pytest; Google Gemini API (`gemini-3.5-flash-lite`) with optional Groq/OpenAI-compatible support.
+- **External Libraries & APIs:** React 18, Vite 6, Tailwind CSS 3, Lucide React, `docx`, FastAPI, Pydantic v2, Uvicorn, HTTPX, python-dotenv, Pytest; **Google Gemini API (`gemini-3.5-flash-lite`)** live in production (OpenAI-compatible / Groq endpoints also supported via env var when configured, plus built-in deterministic fallback).
 - **AI-Assisted Development Disclosure:** In accordance with CodeWarriors India 2026 integrity rules, AI coding assistance was used during scaffolding, testing, and documentation drafting. All architecture decisions, verification invariants, live testing, and final submissions were reviewed and validated by Bharath K.
