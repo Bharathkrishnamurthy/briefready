@@ -65,18 +65,25 @@ export default function ReviewTabs({
   const [filter, setFilter] = useState('all');
   const [resolvingId, setResolvingId] = useState(null);
   const [resolveDraft, setResolveDraft] = useState('');
+  const [resolveError, setResolveError] = useState('');
 
   const handleOpenResolve = (item) => {
     setResolvingId(item.id);
     setResolveDraft(item.user_resolution || '');
+    setResolveError('');
   };
 
   const handleSubmitResolve = (item) => {
     const trimmed = resolveDraft.trim();
-    if (!trimmed || !onResolveRequirement) return;
+    if (!onResolveRequirement) return;
+    if (!trimmed || trimmed.length < 3 || trimmed.endsWith('?')) {
+      setResolveError("Looks like a question — paste the client's confirmed answer, or use Questions tab.");
+      return;
+    }
     onResolveRequirement(item, trimmed);
     setResolvingId(null);
     setResolveDraft('');
+    setResolveError('');
   };
 
   const filtered = useMemo(() => {
@@ -391,25 +398,35 @@ export default function ReviewTabs({
                         type="text"
                         autoFocus
                         value={resolveDraft}
-                        onChange={(e) => setResolveDraft(e.target.value)}
+                        onChange={(e) => {
+                          setResolveDraft(e.target.value);
+                          if (resolveError) setResolveError('');
+                        }}
                         placeholder="e.g., 5 pages: Home, About, Pricing, Blog, Contact"
                         className="flex-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs text-ink focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                       />
                       <button
                         type="submit"
-                        disabled={!resolveDraft.trim()}
-                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-40 transition"
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 transition"
                       >
                         Confirm
                       </button>
                       <button
                         type="button"
-                        onClick={() => setResolvingId(null)}
+                        onClick={() => {
+                          setResolvingId(null);
+                          setResolveError('');
+                        }}
                         className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 transition"
                       >
                         Cancel
                       </button>
                     </div>
+                    {resolveError && (
+                      <p role="alert" className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
+                        {resolveError}
+                      </p>
+                    )}
                   </form>
                 )}
 

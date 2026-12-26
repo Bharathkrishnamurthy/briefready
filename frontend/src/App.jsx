@@ -230,12 +230,13 @@ export default function App() {
   }, [inputText, projectTitle, analysis, briefFields, checklist, questions, emailSubject, activeTab, extractionMode, domainProfile, replyHistory]);
 
   const runAnalysis = useCallback(
-    async (overrideText, overrideSimulate) => {
+    async (overrideText, overrideSimulate, overrideProfile) => {
       const textToRun = (overrideText !== undefined ? overrideText : inputText).trim();
       if (!textToRun) {
         setError('Please paste a client project request first.');
         return;
       }
+      const activeProfile = overrideProfile !== undefined ? overrideProfile : domainProfile;
       setLoading(true);
       setIsSlowAnalyze(false);
       setError('');
@@ -254,7 +255,7 @@ export default function App() {
           simulateHallucinationTest:
             overrideSimulate !== undefined ? overrideSimulate : simulateHallucination,
           extractionMode,
-          domainProfile,
+          domainProfile: activeProfile,
         });
         setAnalysis(res);
         setBackendStatus('ok');
@@ -716,9 +717,32 @@ export default function App() {
         return [...updated, ...extras];
       });
 
-      // Auto-exclude questions linked to items that are now Confirmed
+      // Auto-exclude questions linked to items that are now Confirmed (plus unlinked exact-topic vague follow-ups)
+      const confirmedCats = new Set(
+        res.resolved_updates
+          .filter((u) => u.quote_verified && u.new_status === 'confirmed')
+          .map((u) => u.category),
+      );
       setQuestions((prev) =>
-        prev.map((q) => (q.related_item_id && resolvedIds.has(q.related_item_id) ? { ...q, included: false } : q)),
+        prev.map((q) => {
+          if (q.related_item_id && resolvedIds.has(q.related_item_id)) {
+            return { ...q, included: false, answered_in_turn: nextTurn };
+          }
+          const qLow = (q.question || '').toLowerCase();
+          if (
+            confirmedCats.has('budget') &&
+            /\b(budget range|target budget|allocated for this project)\b/.test(qLow)
+          ) {
+            return { ...q, included: false, answered_in_turn: nextTurn };
+          }
+          if (
+            confirmedCats.has('dates') &&
+            /\b(specific date next week|turnaround window|target launch date|earliest acceptable launch)\b/.test(qLow)
+          ) {
+            return { ...q, included: false, answered_in_turn: nextTurn };
+          }
+          return q;
+        }),
       );
 
       setReplyHistory((prev) => [
@@ -1158,6 +1182,12 @@ export default function App() {
               profiles={profiles}
               domainProfile={domainProfile}
               onDomainProfileChange={setDomainProfile}
+              onSwitchProfileAndAnalyze={(nextProfile) => {
+                setDomainProfile(nextProfile);
+                if (inputText.trim()) {
+                  runAnalysis(undefined, simulateHallucination, nextProfile);
+                }
+              }}
               onAnalyze={() => runAnalysis()}
               loading={loading}
               isSlowAnalyze={isSlowAnalyze}

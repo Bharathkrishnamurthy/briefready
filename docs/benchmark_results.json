@@ -13,5 +13,5 @@
   "non_project_hallucinated_deliverables": 0,
   "contradictions_caught": 1,
   "median_latency_ms": 3.28,
-  "p95_latency_ms": 7.11
+  "p95_latency_ms": 7.96
 }

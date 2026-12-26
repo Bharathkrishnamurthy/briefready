@@ -49,7 +49,7 @@ _BUDGET_PATTERNS = [
     r"(?:₹|rs\.?\s*|inr\s*)\d[\d,]*(?:\.\d+)?\s*(?:k|l|lakh|lakhs|cr|crore)?",
     r"(?:\$|usd\s*|€|£)\d[\d,]*(?:\.\d+)?\s*(?:k|m)?(?:\s*(?:-|to|–)\s*(?:\$|usd\s*|€|£)?\d[\d,]*(?:\.\d+)?\s*(?:k|m)?)?",
     r"\b\d[\d,]*\s*(?:usd|inr|eur|gbp)\b",
-    r"\b(?:budget|price|cost|quote|fee|rate)\s*(?:is|of|around|under|up\s+to|cap|:)?\s*[^.,;\n]{2,36}",
+    r"\b(?:budget|price|cost|quote|fee|rate)\b\s*(?:is|of|around|under|up\s+to|cap|:)?\s*[^.,;\n]{2,36}",
     r"\b(?:affordable|cheap|small budget|low cost|reasonable\s+(?:price|budget|rate|cost)|flexible\s+budget)\b",
 ]
 
@@ -350,8 +350,12 @@ def extract_deterministic(text: str, project_name: str | None = None) -> dict[st
             dedup_key="date:merged-vague",
         )
 
-    # 4. Extract budget & commercial terms
+    # 4. Extract budget & commercial terms (never misclassify pure design/style phrases as budget)
+    _DESIGN_STYLE_RE = re.compile(r"\b(?:premium|sleek|modern|clean|similar\s+to|look\s+and\s+feel)\b", flags=re.IGNORECASE)
+    _CURRENCY_OR_COST_RE = re.compile(r"(?:[₹$€£]|\b(?:usd|inr|eur|gbp|budget|price|cost|quote|fee|rate|affordable|cheap|paid|fixed)\b)", flags=re.IGNORECASE)
     for clause in clauses:
+        if _DESIGN_STYLE_RE.search(clause) and not _CURRENCY_OR_COST_RE.search(clause):
+            continue
         for idx, pattern in enumerate(_BUDGET_PATTERNS):
             m = re.search(pattern, clause, flags=re.IGNORECASE)
             if not m:

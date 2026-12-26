@@ -219,6 +219,27 @@ async def analyze_request(payload: AnalyzeRequest, request: Request) -> AnalyzeR
         questions=questions,
     )
 
+    # Context-aware display labeling (SaaS billing uses subscription wording, not e-commerce cart wording)
+    if profile["id"] == "saas":
+        requirements = [
+            r.model_copy(update={"title": "Billing & subscriptions"})
+            if r.title.strip().lower() == "cart, checkout & payments"
+            else r
+            for r in requirements
+        ]
+        checklist = [
+            c.model_copy(update={"label": "Billing & subscriptions"})
+            if c.label.strip().lower() == "cart, checkout & payments"
+            else c
+            for c in checklist
+        ]
+        brief_fields = [
+            bf.model_copy(update={"value": bf.value.replace("Cart, checkout & payments", "Billing & subscriptions")})
+            if bf.value and "Cart, checkout & payments" in bf.value
+            else bf
+            for bf in brief_fields
+        ]
+
     # Recompute stats after domain checks are merged
     stats = VerificationStats(
         total_extracted=len(requirements),

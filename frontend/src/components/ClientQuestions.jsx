@@ -29,13 +29,17 @@ export default function ClientQuestions({
 }) {
   const [newQuestion, setNewQuestion] = useState('');
   const [showPreview, setShowPreview] = useState(false);
+  const [showExcluded, setShowExcluded] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const includedCount = questions.filter((q) => q.included).length;
+  // Single source of truth: both Edit list, Email preview, and Copy as Email read from openQuestions
+  const openQuestions = useMemo(() => questions.filter((q) => q.included), [questions]);
+  const excludedQuestions = useMemo(() => questions.filter((q) => !q.included), [questions]);
+  const includedCount = openQuestions.length;
 
   const emailPreview = useMemo(
-    () => formatClientEmail({ subject: emailSubject, projectTitle, questions }),
-    [emailSubject, projectTitle, questions],
+    () => formatClientEmail({ subject: emailSubject, projectTitle, questions: openQuestions }),
+    [emailSubject, projectTitle, openQuestions],
   );
 
   const handleCopy = () => {
@@ -76,7 +80,7 @@ export default function ClientQuestions({
               }`}
             >
               <Eye className="h-3 w-3" />
-              Email preview
+              Email preview ({includedCount})
             </button>
           </div>
         </div>
@@ -141,61 +145,114 @@ export default function ClientQuestions({
           </form>
 
           <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
-            {questions.map((q, idx) => (
-              <div
-                key={q.id}
-                className={`rounded-xl border p-3 transition ${
-                  q.included ? 'border-line bg-white' : 'border-zinc-200/70 bg-zinc-50/70 opacity-70'
-                }`}
-              >
-                <div className="flex items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={q.included}
-                    onChange={() => onToggleInclude(q.id)}
-                    title="Include this question in copied client email"
-                    className="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 cursor-pointer"
-                  />
-
-                  <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] font-semibold text-zinc-400">
-                        Q{idx + 1}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                          RISK_STYLES[q.risk] || RISK_STYLES.medium
-                        }`}
-                      >
-                        {q.risk} risk
-                      </span>
-                    </div>
-
-                    <textarea
-                      value={q.question}
-                      onChange={(e) => onUpdateQuestion(q.id, e.target.value)}
-                      rows={2}
-                      className="w-full resize-none rounded-lg border border-transparent bg-[#FCFBF8] px-2 py-1 text-xs font-medium leading-relaxed text-ink focus:border-zinc-300 focus:bg-white focus:outline-none"
+            {openQuestions.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 p-5 text-center text-xs text-emerald-900">
+                All clarification questions have been answered or excluded.
+              </div>
+            ) : (
+              openQuestions.map((q, idx) => (
+                <div
+                  key={q.id}
+                  className="rounded-xl border border-line bg-white p-3 transition"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={q.included}
+                      onChange={() => onToggleInclude(q.id)}
+                      title="Include this question in copied client email"
+                      className="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 cursor-pointer"
                     />
 
-                    {q.why_it_matters && (
-                      <p className="text-[11px] text-zinc-500 px-1">
-                        Why it matters: {q.why_it_matters}
-                      </p>
-                    )}
-                  </div>
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[10px] font-semibold text-zinc-400">
+                          Q{idx + 1}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                            RISK_STYLES[q.risk] || RISK_STYLES.medium
+                          }`}
+                        >
+                          {q.risk} risk
+                        </span>
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onRemoveQuestion(q.id)}
-                    title="Remove question"
-                    className="no-print shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 transition"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                      <textarea
+                        value={q.question}
+                        onChange={(e) => onUpdateQuestion(q.id, e.target.value)}
+                        rows={2}
+                        className="w-full resize-none rounded-lg border border-transparent bg-[#FCFBF8] px-2 py-1 text-xs font-medium leading-relaxed text-ink focus:border-zinc-300 focus:bg-white focus:outline-none"
+                      />
+
+                      {q.why_it_matters && (
+                        <p className="text-[11px] text-zinc-500 px-1">
+                          Why it matters: {q.why_it_matters}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveQuestion(q.id)}
+                      title="Remove question"
+                      className="no-print shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
+              ))
+            )}
+
+            {excludedQuestions.length > 0 && (
+              <div className="pt-1 border-t border-line/70">
+                <button
+                  type="button"
+                  onClick={() => setShowExcluded((prev) => !prev)}
+                  className="text-[11px] font-medium text-zinc-500 hover:text-ink transition"
+                >
+                  {showExcluded ? 'Hide' : 'Show'} {excludedQuestions.length} answered / excluded question(s)
+                </button>
+                {showExcluded && (
+                  <div className="mt-2 space-y-2">
+                    {excludedQuestions.map((q) => (
+                      <div
+                        key={q.id}
+                        className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 p-3 opacity-80"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={q.included}
+                            onChange={() => onToggleInclude(q.id)}
+                            title="Re-include this question in client email"
+                            className="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 cursor-pointer"
+                          />
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                                  RISK_STYLES[q.risk] || RISK_STYLES.medium
+                                }`}
+                              >
+                                {q.risk} risk
+                              </span>
+                              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                {q.answered_in_turn
+                                  ? `Answered in Turn ${q.answered_in_turn} · excluded from email`
+                                  : 'Excluded from email'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-zinc-600 leading-relaxed">{q.question}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            ))}
+            )}
           </div>
         </>
       )}

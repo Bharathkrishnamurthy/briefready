@@ -1,22 +1,22 @@
 # BriefReady — Testing Notes & Verification Evidence (Round 3 Final)
 
 **Team:** BHARATH BUILDS (Solo Developer: **Bharath K**)  
-**Latest Verified Suite:** `32 passed, 1 warning in 1.56s` (`backend/test_samples.py`)  
+**Latest Verified Suite:** `35 passed, 1 warning in 1.97s` (`backend/test_samples.py`)  
 **Benchmark File:** [docs/benchmark_results.json](benchmark_results.json)
 
 ---
 
-## 1. Automated Pytest Suite (32 Checks by Area)
+## 1. Automated Pytest Suite (35 Checks by Area)
 
 | Area | Count | Tests Included |
 |---|---:|---|
 | **API Health, Input Bounds & Rate Limiting** | 5 | `test_health_endpoint`, `test_samples_endpoint`, `test_blank_and_whitespace_input_rejected`, `test_oversized_input_rejected`, `test_rate_limiting_returns_429` |
 | **Epistemic Grounding & Non-Project Safety** | 4 | `test_non_project_chat_does_not_invent_deliverables`, `test_zero_ungrounded_confirmed_quotes_across_all_samples`, `test_detailed_brief_scores_more_confirmed_than_vague_website`, `test_stacked_vague_terms_deduplicated_and_indexed` |
-| **Guardrail, Contradiction, Normalization & Strict Rules** | 8 | `test_prompt_injection_delimiter_escaped_and_fake_claim_rejected`, `test_guardrail_rejects_fabricated_and_paraphrased_quotes`, `test_guardrail_downgrades_confirmed_vague_deadline_to_unclear`, `test_contradictory_requirements_surface_unclear_items`, `test_normalization_smart_quotes_dashes_whitespace_only`, `test_billing_quote_word_and_punctuation_mismatch_rejected`, `test_quarter_date_stays_unclear_consistently`, `test_duplicate_phrase_spans_track_distinct_occurrences` |
+| **Guardrail, Contradiction, Normalization & Strict Rules** | 10 | `test_prompt_injection_delimiter_escaped_and_fake_claim_rejected`, `test_guardrail_rejects_fabricated_and_paraphrased_quotes`, `test_guardrail_downgrades_confirmed_vague_deadline_to_unclear`, `test_contradictory_requirements_surface_unclear_items`, `test_normalization_smart_quotes_dashes_whitespace_only`, `test_billing_quote_word_and_punctuation_mismatch_rejected`, `test_quarter_date_stays_unclear_consistently`, `test_look_and_feel_not_misclassified_as_budget`, `test_saas_billing_uses_subscription_label`, `test_duplicate_phrase_spans_track_distinct_occurrences` |
 | **Guardrail Self-Test & Embedded Qualifiers** | 3 | `test_simulate_hallucination_test_flag`, `test_embedded_vague_term_on_confirmed_generates_linked_question`, `test_static_site_with_realtime_chat_flags_contradiction` |
 | **LLM Resilience & Fallback** | 3 | `test_mocked_llm_timeout_retries_once_then_falls_back`, `test_mocked_llm_401_fails_fast_without_retry`, `test_extraction_mode_missing_key_falls_back` |
 | **Domain-Specific Scoping Profiles** | 2 | `test_profiles_endpoint_returns_all_four_domains`, `test_domain_profiles_add_missing_checks_without_inventing_answers` *(includes cross-profile leakage assertions)* |
-| **Multi-Turn Client Reply Resolver** | 7 | `test_resolve_reply_ecommerce_flips_items_and_raises_scope_pct`, `test_resolve_reply_rejects_hallucinated_quote_and_keeps_ambiguous_unclear`, `test_resolve_reply_prompt_injection_delimiters_escaped`, `test_resolve_reply_blank_rejected`, `test_resolve_reply_timeout_falls_back_cleanly`, `test_resolve_reply_holds_partial_platform_wcag_and_modern_style_unclear`, `test_resolve_reply_llm_cannot_overclaim_platform_from_cms_alone` |
+| **Multi-Turn Client Reply Resolver** | 8 | `test_resolve_reply_ecommerce_flips_items_and_raises_scope_pct`, `test_resolve_reply_rejects_hallucinated_quote_and_keeps_ambiguous_unclear`, `test_resolve_reply_prompt_injection_delimiters_escaped`, `test_resolve_reply_blank_rejected`, `test_resolve_reply_timeout_falls_back_cleanly`, `test_resolve_reply_holds_partial_platform_wcag_and_modern_style_unclear`, `test_resolve_reply_llm_cannot_overclaim_platform_from_cms_alone`, `test_turn2_resolved_domain_checks_match_question_links_for_pruning` |
 
 *(Note: 1 upstream deprecation warning from Starlette `TestClient` regarding `httpx` — zero test failures.)*
 
@@ -32,7 +32,7 @@
 | Vague-Term Recall (76 labeled phrases) | N/A | **`100.0%`** (76/76 flagged) |
 | Non-Project Hallucinated Deliverables (2 chats) | N/A | **`0`** |
 | Contradiction Detection (static + real-time chat) | N/A | **`1/1` caught** |
-| Verification Latency (median / p95) | — | **`3.28 ms` / `7.11 ms`** |
+| Verification Latency (median / p95) | — | **`3.28 ms` / `7.96 ms`** |
 
 *Scope note: This benchmark verifies deterministic guardrail enforcement and rule-based recall on curated requests — not general open-world LLM semantic accuracy. Every Confirmed claim is verbatim-verified against the client's text.*
 

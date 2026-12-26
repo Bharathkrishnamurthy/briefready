@@ -75,7 +75,7 @@
     <div class="badge-row">
       <span class="badge">CodeWarriors India 2026</span>
       <span class="badge badge-indigo">Round 3 — Final Build</span>
-      <span class="badge badge-emerald">32/32 Pytest Passing</span>
+      <span class="badge badge-emerald">35/35 Pytest Passing</span>
       <span class="badge badge-amber">Zero Login Wall</span>
     </div>
     <h1>BriefReady</h1>
@@ -155,7 +155,7 @@
   </div>
 
   <div class="callout">
-    <strong>Automated Testing &amp; Quantitative Benchmark (CI-Verified):</strong> GitHub Actions (<span class="mono">.github/workflows/ci.yml</span>) runs <span class="mono">pytest -v</span> (<strong>32/32 passed in 1.56s</strong>), <span class="mono">benchmark.py</span> across <strong>30 diverse briefs</strong>, and <span class="mono">npm run build</span> on every push. Benchmark results: <strong>90/90 injected ungrounded claims caught (100.0% &rarr; 0.0% leakage)</strong>, <strong>140/140 verbatim span matches (100.0%)</strong>, <strong>76/76 vague terms detected (100.0% recall)</strong>, <strong>0 hallucinated non-project deliverables</strong>, and <strong>3.28 ms median latency</strong> (7.11 ms p95). Snapshot round-trip fixture: <span class="mono">SNAPSHOT_OK codec=d length=533</span> (minimal unit-test fixture; full E-Commerce Candle Store brief encodes to <strong>2,716 chars</strong>).
+    <strong>Automated Testing &amp; Quantitative Benchmark (CI-Verified):</strong> GitHub Actions (<span class="mono">.github/workflows/ci.yml</span>) runs <span class="mono">pytest -v</span> (<strong>35/35 passed in 1.97s</strong>), <span class="mono">benchmark.py</span> across <strong>30 diverse briefs</strong>, and <span class="mono">npm run build</span> on every push. Benchmark results: <strong>90/90 injected ungrounded claims caught (100.0% &rarr; 0.0% leakage)</strong>, <strong>140/140 verbatim span matches (100.0%)</strong>, <strong>76/76 vague terms detected (100.0% recall)</strong>, <strong>0 hallucinated non-project deliverables</strong>, and <strong>3.28 ms median latency</strong> (7.96 ms p95). Snapshot round-trip fixture: <span class="mono">SNAPSHOT_OK codec=d length=533</span> (minimal unit-test fixture; full E-Commerce Candle Store brief encodes to <strong>2,716 chars</strong>).
   </div>
 
   <h2 class="page-break">4. Before / After Multi-Turn Resolution Evidence</h2>
@@ -196,7 +196,7 @@
   </div>
 
   <div class="callout" style="margin-top:6px; background:#faf9f6; border-left-color:#18181b; color:#27272a;">
-    <strong>Real <span class="mono">pytest -v</span> Summary:</strong> <span class="mono">32 passed, 1 warning in 1.56s</span> &mdash; verified on push via GitHub Actions CI. Scope note: every <em>Confirmed</em> claim is verbatim-verified against the client&rsquo;s text (whitespace and smart quotes/dashes normalized only; never words or punctuation).
+    <strong>Real <span class="mono">pytest -v</span> Summary:</strong> <span class="mono">35 passed, 1 warning in 1.97s</span> &mdash; verified on push via GitHub Actions CI. Scope note: every <em>Confirmed</em> claim is verbatim-verified against the client&rsquo;s text (whitespace and smart quotes/dashes normalized only; never words or punctuation).
   </div>
 
   <h2>5. Complete API Surface &amp; Tech Stack</h2>
@@ -221,11 +221,11 @@
     <li><strong>Accessibility &amp; UX:</strong> Semantic ARIA tablist/tabpanel/status roles, <span class="mono">aria-live=&quot;polite&quot;</span> toasts, keyboard focus rings, <span class="mono">Ctrl/&thinsp;&#8984;+Enter</span> shortcuts, mobile <em>Source | Review</em> toggle, Error Boundary, loading skeletons, and cold-start waking indicator.</li>
     <li><strong>Timeline &amp; Quote Rules:</strong> Only exact calendar dates (e.g., <span class="mono">2027-02-01</span>) confirm Timeline; quarter windows (<span class="mono">Q1 2027</span>), &ldquo;quickly&rdquo;, &ldquo;ASAP&rdquo;, and seasonal targets stay <em>Unclear / To be confirmed</em>. Quote matching normalizes only whitespace and smart quotes/dashes&mdash;never words or punctuation.</li>
     <li><strong>Known Limitations:</strong> Free-tier Render sleeps when idle unless kept warm via UptimeRobot (~30&ndash;50s wake delay); transient free-tier Gemini <span class="mono">429/503</span> errors trigger slightly less nuanced deterministic fallback; rate-limit buckets reset on container restart.</li>
-    <li><strong>Future Roadmap (Not Yet Delivered):</strong> Opt-in encrypted team workspaces, Slack/Gmail forward-to-review webhook, interactive client sign-off comments, and multi-version scope-change diff exports.</li>
+    <li><strong>Post-Hackathon v3 Roadmap (Not Yet Delivered):</strong> (1) Auto-detect domain profile classifier with 1-click switch; (2) context-aware category labeling (e.g., <em>Subscription &amp; billing</em> for SaaS vs. <em>Cart &amp; checkout</em> for E-Commerce); (3) dedicated side-by-side contradiction conflict cards (<em>Keep A / Keep B</em>); (4) optional PostgreSQL + magic-link client portal; (5) custom agency JSON template builder; and (6) direct email/Slack/WhatsApp intake integrations.</li>
   </ul>
 
   <h2>7. Solo Developer Statement &amp; Tool Disclosures</h2>
-  <p><strong>Solo Contribution (<span class="mono">Bharath K</span> &mdash; Team BHARATH BUILDS):</strong> Designed, built, tested, containerized, deployed, and documented BriefReady end-to-end across backend API, deterministic quote verifier, domain templates, multi-turn reply tracker, React UI, shareable client sign-off view, A4 PDF layout, 32-test pytest suite, and project reports.</p>
+  <p><strong>Solo Contribution (<span class="mono">Bharath K</span> &mdash; Team BHARATH BUILDS):</strong> Designed, built, tested, containerized, deployed, and documented BriefReady end-to-end across backend API, deterministic quote verifier, domain templates, multi-turn reply tracker, React UI, shareable client sign-off view, A4 PDF layout, 35-test pytest suite, and project reports.</p>
   <p><strong>Tools &amp; Disclosures:</strong> React, Vite, Tailwind CSS, Lucide React, FastAPI, Pydantic v2, Uvicorn, HTTPX, python-dotenv, Pytest, Google Gemini API (<span class="mono">gemini-3.5-flash-lite</span>), Vercel, Render, Docker. In accordance with CodeWarriors India 2026 integrity rules, AI coding assistance was used during scaffolding, testing, and documentation; all architecture, guardrails, verification runs, and final submissions were reviewed and validated by Bharath K.</p>
 
   <div class="footer-note">

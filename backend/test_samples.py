@@ -760,3 +760,60 @@ def test_resolve_reply_llm_cannot_overclaim_platform_from_cms_alone(
     upd_fw = resp_fw.json()["resolved_updates"][0]
     assert upd_fw["quote_verified"] is True
     assert upd_fw["new_status"] == "confirmed"
+
+
+def test_look_and_feel_not_misclassified_as_budget() -> None:
+    resp = client.post(
+        "/api/analyze",
+        json={"text": SAMPLES[1].text, "domain_profile": "ecommerce", "extraction_mode": "deterministic"},
+    )
+    assert resp.status_code == 200
+    budget_items = [r for r in resp.json()["requirements"] if r["category"] == "budget"]
+    assert all("look and feel" not in (r["source_quote"] or "").lower() for r in budget_items)
+    assert any("affordable price" in (r["source_quote"] or "").lower() for r in budget_items)
+
+
+def test_saas_billing_uses_subscription_label() -> None:
+    resp = client.post(
+        "/api/analyze",
+        json={"text": SAMPLES[2].text, "domain_profile": "saas", "extraction_mode": "deterministic"},
+    )
+    assert resp.status_code == 200
+    titles = [r["title"] for r in resp.json()["requirements"]]
+    assert "Billing & subscriptions" in titles
+    assert "Cart, checkout & payments" not in titles
+
+
+def test_turn2_resolved_domain_checks_match_question_links_for_pruning() -> None:
+    from templates import get_domain_profile
+
+    for profile_id, orig in [
+        ("ecommerce", SAMPLES[1].text),
+        ("saas", SAMPLES[2].text),
+    ]:
+        t1 = client.post(
+            "/api/analyze",
+            json={"text": orig, "domain_profile": profile_id, "extraction_mode": "deterministic"},
+        ).json()
+        reply = get_domain_profile(profile_id)["sample_reply"]
+        t2 = client.post(
+            "/api/resolve-reply",
+            json={
+                "original_text": orig,
+                "reply_text": reply,
+                "current_items": t1["requirements"],
+                "turn_number": 2,
+                "domain_profile": profile_id,
+                "extraction_mode": "deterministic",
+            },
+        ).json()
+        resolved_ids = {
+            u["item_id"] for u in t2["resolved_updates"] if u["quote_verified"] and u["new_status"] == "confirmed"
+        }
+        remaining_questions = [
+            q for q in t1["questions"] if not (q.get("related_item_id") and q["related_item_id"] in resolved_ids)
+        ]
+        # Every confirmed domain check question must be pruned cleanly
+        remaining_rel_ids = {q.get("related_item_id") for q in remaining_questions}
+        assert not (resolved_ids & remaining_rel_ids)
+        assert len(remaining_questions) < len(t1["questions"])

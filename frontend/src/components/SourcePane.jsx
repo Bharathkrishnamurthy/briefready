@@ -15,6 +15,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react';
+import { detectDomainProfile } from '../utils/detectDomainProfile.js';
 
 function buildSegments(text, activeHighlight, requirements, vagueTerms) {
   if (!text) return [];
@@ -128,6 +129,7 @@ export default function SourcePane({
   profiles,
   domainProfile,
   onDomainProfileChange,
+  onSwitchProfileAndAnalyze,
   onAnalyze,
   loading,
   isSlowAnalyze,
@@ -150,6 +152,15 @@ export default function SourcePane({
   const [auditOpen, setAuditOpen] = useState(false);
   const [engineSettingsOpen, setEngineSettingsOpen] = useState(false);
   const [selectedVagueId, setSelectedVagueId] = useState(null);
+  const [dismissedHintKey, setDismissedHintKey] = useState('');
+
+  const suggestedProfile = useMemo(() => {
+    const hit = detectDomainProfile(inputText);
+    if (!hit || hit.id === domainProfile) return null;
+    const key = `${hit.id}:${domainProfile}:${inputText.trim().slice(0, 40)}`;
+    if (dismissedHintKey === key) return null;
+    return { ...hit, key };
+  }, [inputText, domainProfile, dismissedHintKey]);
 
   const hasAnalysisForCurrentText = Boolean(analysis && analysis.original_text.trim() === inputText.trim());
   const showingAnnotated = viewMode === 'annotated' && hasAnalysisForCurrentText;
@@ -306,13 +317,43 @@ export default function SourcePane({
               );
             })}
           </div>
-          {hasAnalysisForCurrentText && analysis.domain_profile && analysis.domain_profile !== domainProfile && (
+          {hasAnalysisForCurrentText && analysis.domain_profile && analysis.domain_profile !== domainProfile ? (
             <p className="mt-1.5 text-[10px] font-medium text-indigo-800">
               Profile switched to{' '}
               <strong>{profiles.find((p) => p.id === domainProfile)?.label || domainProfile}</strong> — click{' '}
               <strong>Re-analyze</strong> below to apply its domain checks.
             </p>
-          )}
+          ) : suggestedProfile ? (
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] text-indigo-950">
+              <span>
+                Detected <strong>{suggestedProfile.label}</strong> keywords — Switch profile &amp; re-analyze?
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    if (onSwitchProfileAndAnalyze) {
+                      onSwitchProfileAndAnalyze(suggestedProfile.id);
+                    } else {
+                      onDomainProfileChange(suggestedProfile.id);
+                    }
+                  }}
+                  className="rounded-md bg-indigo-700 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50 transition"
+                >
+                  Switch &amp; Re-analyze
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss profile suggestion"
+                  onClick={() => setDismissedHintKey(suggestedProfile.key)}
+                  className="rounded p-0.5 text-indigo-500 hover:bg-indigo-100 hover:text-indigo-900 transition"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
 

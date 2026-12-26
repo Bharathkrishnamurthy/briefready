@@ -4,7 +4,7 @@
 ![CI](https://github.com/Bharathkrishnamurthy/briefready/actions/workflows/ci.yml/badge.svg)
 ![Backend API](https://img.shields.io/badge/API-FastAPI_on_Render-009688?style=flat-square&logo=fastapi)
 ![AI Engine](https://img.shields.io/badge/LLM-Gemini_3.5_Flash_Lite_%2B_Fallback-4285F4?style=flat-square&logo=google)
-![Tests](https://img.shields.io/badge/Tests-32%2F32_Passing-10B981?style=flat-square&logo=pytest)
+![Tests](https://img.shields.io/badge/Tests-35%2F35_Passing-10B981?style=flat-square&logo=pytest)
 ![License](https://img.shields.io/badge/License-MIT-zinc?style=flat-square)
 
 > **Team:** BHARATH BUILDS (Solo Developer — Bharath K) · **Event:** CodeWarriors India 2026 (**Round 3 — Final Build**)
@@ -80,7 +80,7 @@ briefready/
 │   ├── deterministic_extractor.py  # Rule-based fallback extractor + contradiction detector
 │   ├── reply_resolver.py           # Multi-turn follow-up reply reconciliation engine
 │   ├── llm_service.py              # Provider-agnostic httpx client (Gemini live + OpenAI-compat env)
-│   ├── test_samples.py             # 32-test automated pytest verification suite
+│   ├── test_samples.py             # 35-test automated pytest verification suite
 │   ├── requirements.txt
 │   ├── Dockerfile                  # Non-root Python 3.11 container + HEALTHCHECK
 │   └── .dockerignore
@@ -141,7 +141,7 @@ Measured reproducibly on every push via GitHub Actions (`.github/workflows/ci.ym
 | **Vague-Term Recall** *(76 labeled ambiguous phrases)* | N/A | **`100.0%`** (`76/76` flagged) |
 | **Non-Project Hallucinated Deliverables** *(2 non-project chats)* | N/A | **`0`** |
 | **Contradiction Detection** *(static site + real-time chat)* | N/A | **`1/1` caught** |
-| **Verification Latency** *(median / p95)* | — | **`3.28 ms` / `7.11 ms`** |
+| **Verification Latency** *(median / p95)* | — | **`3.28 ms` / `7.96 ms`** |
 
 *(Scope note: this benchmark tests deterministic guardrail enforcement and rule-based recall on curated cases—not general open-world LLM semantic accuracy. Every confirmed claim is verbatim-verified against the client's text.)*
 
@@ -167,7 +167,7 @@ Measured reproducibly on every push via GitHub Actions (`.github/workflows/ci.ym
 ### 3. Real `pytest -v` Output Summary
 
 ```text
-collected 32 items
+collected 35 items
 
 test_samples.py::test_normalization_smart_quotes_dashes_whitespace_only PASSED
 test_samples.py::test_billing_quote_word_and_punctuation_mismatch_rejected PASSED
@@ -176,12 +176,15 @@ test_samples.py::test_domain_profiles_add_missing_checks_without_inventing_answe
 test_samples.py::test_resolve_reply_ecommerce_flips_items_and_raises_scope_pct PASSED
 test_samples.py::test_resolve_reply_holds_partial_platform_wcag_and_modern_style_unclear PASSED
 test_samples.py::test_resolve_reply_llm_cannot_overclaim_platform_from_cms_alone PASSED
+test_samples.py::test_look_and_feel_not_misclassified_as_budget PASSED
+test_samples.py::test_saas_billing_uses_subscription_label PASSED
+test_samples.py::test_turn2_resolved_domain_checks_match_question_links_for_pruning PASSED
 ...
 
-======================== 32 passed, 1 warning in 1.56s ========================
+======================== 35 passed, 1 warning in 1.97s ========================
 ```
 
-See [docs/Testing_Notes.md](docs/Testing_Notes.md) for all 32 checks grouped by area, and [docs/Changes_From_Original_Plan.md](docs/Changes_From_Original_Plan.md) for the Round 2 → Round 3 change summary.
+See [docs/Testing_Notes.md](docs/Testing_Notes.md) for all 35 checks grouped by area, and [docs/Changes_From_Original_Plan.md](docs/Changes_From_Original_Plan.md) for the Round 2 → Round 3 change summary.
 
 - **Snapshot Round-Trip Test (Node):** `SNAPSHOT_OK codec=d length=533` *(minimal unit-test fixture; the full E-Commerce Candle Store sample brief compresses to `2,716` chars — UI shows a gentle warning above `6,000` chars recommending PDF / `.docx`)*.
 - **Frontend Production Build:** `npm run build` clean (includes native `.docx` export via `docx`).
@@ -222,12 +225,18 @@ docker run -p 8000:8000 --env-file ./backend/.env briefready-api
 - **Accessibility:** Semantic `role="tablist"` / `role="tab"` / `role="tabpanel"` / `role="status"` (`aria-live="polite"`), `aria-label`s, `focus-visible` keyboard rings, `Ctrl/⌘+Enter` submit shortcuts, and responsive `Source | Review` mobile toggle.
 - **Timeline & Verbatim Normalization Rule:** Only exact calendar dates (e.g., `2027-02-01`) mark Timeline as `Confirmed`; quarter windows (`Q1 2027`), `"quickly"`, `"ASAP"`, `"soon"`, and seasonal deadlines stay `Unclear / To be confirmed`. Verbatim quote verification normalizes **only whitespace and smart quotes/dashes**—never words or punctuation.
 - **Known Limitations:** Free-tier Render instances sleep when idle unless kept warm via UptimeRobot (~30–50s cold wake, mitigated with `"Waking up API server..."` UI); transient free-tier Gemini `429`/`503` responses trigger automatic rule-based fallback; very long multi-turn briefs share links use browser `CompressionStream` (fallback: uncompressed base64url JSON); rate-limit buckets reset on container restart.
-- **Roadmap (Not Yet Delivered):** Persistent workspace sync (optional encrypted opt-in), Slack/Gmail forward-to-review webhook, interactive client sign-off comments, and multi-version scope-change diffs.
+- **Roadmap (Post-Hackathon v3 — Not Yet Delivered):**
+  1. **Auto-Detect Domain Profile:** Lightweight classifier in `POST /api/analyze` that suggests the right profile (`E-Commerce Store`, `SaaS MVP`, `Mobile App`, `General Website`) with a 1-click switch instead of requiring manual selection.
+  2. **Context-Aware Category Labeling:** Dynamically map category labels by active domain profile (e.g., `"Subscription & billing"` for `SaaS MVP` instead of `"Cart, checkout & payments"`).
+  3. **Cross-Statement Contradiction Engine:** Dedicated side-by-side **Conflict Detected** cards pairing contradictory client quotes with mutually exclusive resolution actions (`Keep A` vs. `Keep B`).
+  4. **Persistent Multi-Turn Client Portal & Magic-Link Auth:** Optional PostgreSQL persistence so clients can answer open questions directly on a shared link and trigger `POST /api/resolve-reply` without copy-pasting emails.
+  5. **Custom Agency Template Builder:** Create, save, and share custom JSON scoping checklists (e.g., WordPress Migration, Shopify Redesign, AI Chatbot MVP).
+  6. **Direct Intake Integrations:** Forward an email, Slack thread, or WhatsApp message directly into BriefReady to generate a quote-verified brief and draft clarification email.
 
 ---
 
 ## Solo Contribution Statement & Tool Disclosures
 
-- **Solo Developer (`Bharath K` — Team BHARATH BUILDS):** Responsible end-to-end for product concept, system architecture, FastAPI backend, deterministic quote verification engine, domain templates, multi-turn reply resolver, React/Tailwind frontend, client sign-off snapshot & print stylesheet, 32-test pytest suite, Docker/Render/Vercel deployment, and final PDF/README documentation.
+- **Solo Developer (`Bharath K` — Team BHARATH BUILDS):** Responsible end-to-end for product concept, system architecture, FastAPI backend, deterministic quote verification engine, domain templates, multi-turn reply resolver, React/Tailwind frontend, client sign-off snapshot & print stylesheet, 35-test pytest suite, Docker/Render/Vercel deployment, and final PDF/README documentation.
 - **External Libraries & APIs:** React 18, Vite 6, Tailwind CSS 3, Lucide React, `docx`, FastAPI, Pydantic v2, Uvicorn, HTTPX, python-dotenv, Pytest; **Google Gemini API (`gemini-3.5-flash-lite`)** live in production (optional OpenAI-compatible env var support, plus built-in deterministic fallback).
 - **AI-Assisted Development Disclosure:** In accordance with CodeWarriors India 2026 integrity rules, AI coding assistance was used during scaffolding, testing, and documentation drafting. All architecture decisions, verification invariants, live testing, and final submissions were reviewed and validated by Bharath K.
