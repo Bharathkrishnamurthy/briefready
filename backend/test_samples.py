@@ -817,3 +817,74 @@ def test_turn2_resolved_domain_checks_match_question_links_for_pruning() -> None
         remaining_rel_ids = {q.get("related_item_id") for q in remaining_questions}
         assert not (resolved_ids & remaining_rel_ids)
         assert len(remaining_questions) < len(t1["questions"])
+
+
+def test_return_policy_and_refund_never_land_in_general() -> None:
+    source = "Returns and refunds allowed within 7 days for damaged items. Cancellation policy applies."
+    reqs, *_ = verify_and_assemble(
+        original_text=source,
+        raw_requirements=[
+            {
+                "id": "r-pol-1",
+                "category": "other",
+                "title": "Return policy & refund window",
+                "detail": "Client allows 7-day refunds.",
+                "status": "confirmed",
+                "source_quote": "Returns and refunds allowed within 7 days for damaged items.",
+            },
+            {
+                "id": "r-pol-2",
+                "category": "other",
+                "title": "Cancellation policy",
+                "detail": "Cancellation terms mentioned.",
+                "status": "unclear",
+                "source_quote": "Cancellation policy applies.",
+            },
+        ],
+        raw_vague_terms=None,
+        raw_brief_fields=None,
+        raw_checklist=None,
+        raw_questions=None,
+    )
+    assert all(r.category != "other" for r in reqs)
+    assert all(r.category == "acceptance" for r in reqs)
+
+
+def test_summary_avoids_hedged_quote_and_uses_clean_confirmed_quote() -> None:
+    source = "Build a 5-page React site. Maybe add chat later idk."
+    _reqs, _vt, fields, *_ = verify_and_assemble(
+        original_text=source,
+        raw_requirements=[
+            {
+                "id": "r-clean",
+                "category": "deliverables",
+                "title": "5-page React site",
+                "detail": "Concrete deliverable.",
+                "status": "confirmed",
+                "source_quote": "Build a 5-page React site.",
+            }
+        ],
+        raw_vague_terms=None,
+        raw_brief_fields=[
+            {
+                "key": "summary",
+                "label": "Project Summary",
+                "value": "5-page React site",
+                "is_confirmed": True,
+                "source_quote": "Build a 5-page React site. Maybe add chat later idk.",
+            }
+        ],
+        raw_checklist=None,
+        raw_questions=None,
+    )
+    summary = next(f for f in fields if f.key == "summary")
+    assert summary.is_confirmed is True
+    assert summary.source_quote == "Build a 5-page React site."
+    assert "maybe" not in summary.source_quote.lower()
+
+
+def test_gemini_payload_uses_zero_temperature() -> None:
+    import inspect
+    src = inspect.getsource(llm_service._call_gemini_custom)
+    assert '"temperature": 0.0' in src
+    assert "shortest contiguous exact substring" in llm_service.SYSTEM_PROMPT

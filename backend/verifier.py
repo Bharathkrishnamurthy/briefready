@@ -392,6 +392,13 @@ def verify_and_assemble(
         raw_quote = raw.get("source_quote")
         title = str(raw.get("title") or "Untitled requirement").strip()
         detail = str(raw.get("detail") or "").strip()
+        # Normalize ambiguous policy fallbacks so return/refund/cancellation never land under "General" (other)
+        if category == "other" and re.search(
+            r"\b(?:return\s+policy|refunds?|cancellation|returns?)\b",
+            f"{title} {detail}",
+            flags=re.IGNORECASE,
+        ):
+            category = "acceptance"
         item_vague_terms = [str(t).strip() for t in (raw.get("vague_terms") or []) if str(t).strip()]
 
         if intended_status == "missing":
@@ -615,6 +622,40 @@ def verify_and_assemble(
                 value="; ".join(r.title for r in matches[:3]),
                 is_confirmed=True,
                 source_quote=matches[0].source_quote,
+            )
+
+    # Keep Project Summary free of hedged quotes ("maybe", "later", "idk") when narrower clean quotes exist
+    _HEDGE_QUOTE_RE = re.compile(r"\b(?:maybe|later|idk|possibly|not\s+sure|tbd|tbc)\b", flags=re.IGNORECASE)
+    for i, bf in enumerate(verified_brief_fields):
+        if bf.key != "summary" or not bf.is_confirmed or not bf.source_quote:
+            continue
+        if not _HEDGE_QUOTE_RE.search(bf.source_quote):
+            continue
+        clean_confirmed = [
+            r
+            for r in verified_requirements
+            if r.status == "confirmed"
+            and r.quote_verified
+            and r.source_quote
+            and not _HEDGE_QUOTE_RE.search(r.source_quote)
+        ]
+        if clean_confirmed:
+            clean_confirmed.sort(key=lambda r: len(r.source_quote.split()))
+            best = clean_confirmed[0]
+            verified_brief_fields[i] = DraftBriefField(
+                key=bf.key,
+                label=bf.label,
+                value=bf.value,
+                is_confirmed=True,
+                source_quote=best.source_quote,
+            )
+        else:
+            verified_brief_fields[i] = DraftBriefField(
+                key=bf.key,
+                label=bf.label,
+                value=TBC_TEXT,
+                is_confirmed=False,
+                source_quote=None,
             )
 
     # Verify checklist items
